@@ -56,12 +56,3 @@ An MR is **Medium** risk when it does any of the following and nothing in the Hi
 ## 2. Auto-approval criteria
 
 None beyond the central policy.
-
-## 3. Auto-apply criteria
-
-Gitar must **not** apply changes on its own when:
-
-- The change touches the public API files listed under High risk.
-- The change touches `VERSION`, `lib/version.rb`, `deepl-rb.gemspec` or a released section of
-  `CHANGELOG.md`.
-- The change alters behavior: logic, defaults, error handling or retries.
