@@ -22,8 +22,10 @@ An MR is **High** risk when it does any of the following:
   `Authorization` or `User-Agent` header, the redaction of the auth key or proxy credentials,
   retries and backoff (`lib/deepl/requests/base.rb`, `lib/deepl/utils/backoff_timer.rb`),
   timeouts, proxy or TLS handling (`lib/deepl/api.rb`, `lib/deepl/utils/http_client_builder.rb`).
-- Makes a create request retryable after it was sent (`retry_only_unprocessed?` in
-  `lib/deepl/requests/base.rb`), for example a document upload or a glossary create.
+- Makes a create request retryable after it was sent: it changes `retry_only_unprocessed?` in
+  `lib/deepl/requests/base.rb`, or removes or changes its override in a create request under
+  `lib/deepl/requests/**` (for example `document/upload.rb`, `glossary/create.rb`,
+  `admin/create_developer_key.rb`), or adds a create request without that override.
 - Changes the package or publishing metadata: the gem name, `gem.files` or `GEM_FILES_EXCLUDE`
   in `Rakefile`, the `s.files` list or metadata in `deepl-rb.gemspec`, or adds, removes or
   updates a runtime dependency of the gem.
