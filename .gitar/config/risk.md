@@ -25,15 +25,17 @@ An MR is **High** risk when it does any of the following:
 - Makes a create request retryable after it was sent (`retry_only_unprocessed?` in
   `lib/deepl/requests/base.rb`), for example a document upload or a glossary create.
 - Changes the package or publishing metadata: the gem name, `gem.files` or `GEM_FILES_EXCLUDE`
-  in `Rakefile`, the `s.files` list or metadata in `deepl-rb.gemspec`, or adds a runtime
-  dependency to the gem.
+  in `Rakefile`, the `s.files` list or metadata in `deepl-rb.gemspec`, or adds, removes or
+  updates a runtime dependency of the gem.
 - Changes the release or publish setup: `.releaserc.mjs`, `.bumpversion.toml`,
   `.github/workflows/release.yml` or the `gem push` job in `.gitlab-ci.yml`.
-- Removes or weakens a check: a job in `.gitlab-ci.yml` or `.circleci/config.yml`, a Ruby
-  version in the test matrix, a cop in `.rubocop.yml`, `license_checker.sh`, or a test in
-  `spec/**`.
 - Adds internal references (internal hostnames, internal URLs, chat channels, people's names)
   to a tracked file. The public mirror publishes every tracked file.
+- Changes `.auto-approve.yaml` or `renovate.json5`. They decide which merge requests
+  bots approve or merge without a review.
+- Cuts a release: it updates the version numbers in the files that `.bumpversion.toml` lists
+  (`VERSION`, `deepl-rb.gemspec`, `lib/version.rb`), or moves the `[Unreleased]` section of
+  `CHANGELOG.md`.
 
 ### Medium risk
 
@@ -44,6 +46,8 @@ An MR is **Medium** risk when it does any of the following and nothing in the Hi
 - Adds a tracked file outside `lib/**` and `spec/**` that `GEM_FILES_EXCLUDE` in `Rakefile` does
   not exclude, because it ships in the gem.
 - Adds or changes a development dependency in `Gemfile`.
+- Removes, skips or weakens a check: a job in `.gitlab-ci.yml` or `.circleci/config.yml`, a cop
+  in `.rubocop.yml`, `license_checker.sh`, or a test in `spec/**`.
 - Changes other parts of `.gitlab-ci.yml` or `.circleci/config.yml`.
 - Changes more than 10 files or 400 lines outside `spec/**` and documentation.
 

@@ -1,18 +1,8 @@
 # Auto-approval policy for deepl-ruby
 
-This repository adopts the global policy. It removes no allowed class and adds the deny rules below.
+This repository adopts the global policy unchanged. It removes no allowed class and adds no deny
+rule.
 
-As a review-by-risk pilot repository (`P-1`), it is rated against `.gitar/config/risk.md`.
-
-## Deny rules
-
-Leave the merge request for human review when it:
-
-- updates a dependency in `Gemfile` or `deepl-rb.gemspec`. Renovate labels its non-major dev
-  dependency MRs `automerge`, and a bot approves and merges them. Updates to runtime
-  dependencies change what users of the published package install, so they always wait for a
-  human. Do not auto-approve dependency update MRs;
-- changes `.auto-approve.yaml` or `renovate.json5`;
-- cuts a release: it updates the version numbers in the files that `.bumpversion.toml` lists
-  (`VERSION`, `deepl-rb.gemspec`, `lib/version.rb`), or moves the `[Unreleased]` section of
-  `CHANGELOG.md`.
+As a review-by-risk pilot repository (`P-1`), Gitar rates each merge request against
+`.gitar/config/risk.md`. Gitar approves a Low or Medium rating and leaves a High rating for human
+review. `.gitar/config/merge.md` limits auto-merge to a Low rating.
