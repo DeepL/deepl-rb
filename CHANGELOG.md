@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [4.0.1] - 2026-12-07
 ### Fixed
 - The package metadata and the README link to the DeepL GitHub organization,
   `github.com/DeepL`, instead of the former `github.com/DeepLcom`.
@@ -879,7 +881,8 @@ The change in major version is only due to the change in maintainership, there i
 ### Fixed
 - Make RequestEntityTooLarge error message more clear
 
-[Unreleased]: https://github.com/DeepL/deepl-rb/compare/v4.0.0...HEAD
+[Unreleased]: https://github.com/DeepL/deepl-rb/compare/v4.0.1...HEAD
+[4.0.1]: https://github.com/DeepL/deepl-rb/compare/v4.0.0...v4.0.1
 [4.0.0]: https://github.com/DeepL/deepl-rb/compare/v3.10.0...v4.0.0
 [3.10.0]: https://github.com/DeepL/deepl-rb/compare/v3.9.0...v3.10.0
 [3.9.0]: https://github.com/DeepL/deepl-rb/compare/v3.8.0...v3.9.0
