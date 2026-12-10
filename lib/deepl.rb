@@ -104,6 +104,7 @@ require_relative 'deepl/requests/correct'
 require_relative 'deepl/requests/admin/base'
 require_relative 'deepl/requests/admin/usage_analytics'
 require_relative 'deepl/requests/admin/custom_tag_usage_analytics'
+require_relative 'deepl/requests/admin/language_pair_usage_analytics'
 require_relative 'deepl/requests/admin/create_developer_key'
 require_relative 'deepl/requests/admin/list_developer_keys'
 require_relative 'deepl/requests/admin/update_developer_key'
@@ -136,6 +137,7 @@ require_relative 'deepl/resources/usage'
 require_relative 'deepl/resources/developer_key'
 require_relative 'deepl/resources/admin_usage_report'
 require_relative 'deepl/resources/custom_tag_usage_report'
+require_relative 'deepl/resources/language_pair_usage_report'
 
 # -- Utils
 require_relative 'deepl/utils/exception_builder'
@@ -166,6 +168,7 @@ require_relative 'deepl/constants/tone'
 require_relative 'deepl/constants/writing_style'
 require_relative 'deepl/constants/admin_usage_group_by'
 require_relative 'deepl/constants/custom_tag_usage_aggregate_by'
+require_relative 'deepl/constants/language_pair_usage_group_by'
 
 # -- HTTP Utils
 require_relative 'http_client_options'

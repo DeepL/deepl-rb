@@ -1529,7 +1529,7 @@ A failed `create_developer_key` request is retried only after HTTP 429 or a tran
 
 #### Retrieving usage analytics
 
-`get_usage_analytics` returns a `DeepL::Resources::AdminUsageReport` for a date range. Dates are UTC calendar days, and both the start day and the end day are included. They can be `Date`, `Time` or `DateTime` objects or `YYYY-MM-DD` strings. For `Time` and `DateTime` values the SDK sends the UTC date of that moment, so `Time.new(2026, 10, 20, 0, 0, 0, '+02:00')` is sent as `2026-10-19`. An invalid date raises `ArgumentError` without sending a request. The API requires the end date to be after the start date, so a report covers at least two days, and at most 366 days after it; otherwise both analytics methods raise `DeepL::Exceptions::BadRequest`. Use `group_by:` to break the usage down by key (`DeepL::Constants::AdminUsageGroupBy::KEY`, see `key_usages`) or by key and day (`DeepL::Constants::AdminUsageGroupBy::KEY_AND_DAY`, see `key_and_day_usages`). The `group_by` of the report is the raw string the API returns. The usage breakdowns include `speech_to_text_minutes` and `speech_to_speech_minutes`. `speech_to_speech_minutes` of a usage breakdown, and `total_usage`, `start_date` and `end_date` of a report, are `nil` when the response does not contain them.
+`get_usage_analytics` returns a `DeepL::Resources::AdminUsageReport` for a date range. Dates are UTC calendar days, and both the start day and the end day are included. They can be `Date`, `Time` or `DateTime` objects or `YYYY-MM-DD` strings. For `Time` and `DateTime` values the SDK sends the UTC date of that moment, so `Time.new(2026, 10, 20, 0, 0, 0, '+02:00')` is sent as `2026-10-19`. An invalid date raises `ArgumentError` without sending a request. The API requires the end date to be after the start date, so a report covers at least two days, and at most 366 days after it; otherwise `get_usage_analytics` and `get_custom_tag_usage_analytics` raise `DeepL::Exceptions::BadRequest`. Use `group_by:` to break the usage down by key (`DeepL::Constants::AdminUsageGroupBy::KEY`, see `key_usages`) or by key and day (`DeepL::Constants::AdminUsageGroupBy::KEY_AND_DAY`, see `key_and_day_usages`). The `group_by` of the report is the raw string the API returns. The usage breakdowns include `speech_to_text_minutes` and `speech_to_speech_minutes`. `speech_to_speech_minutes` of a usage breakdown, and `total_usage`, `start_date` and `end_date` of a report, are `nil` when the response does not contain them.
 
 ```rb
 report = admin_client.get_usage_analytics('2026-06-01', '2026-07-01',
@@ -1552,6 +1552,19 @@ loop do
   break if report.next_page.nil?
 
   page = report.next_page
+end
+```
+
+`get_language_pair_usage_analytics` returns a `DeepL::Resources::LanguagePairUsageReport` with the usage per source and target language pair, for a date range in the same date formats. The API rejects a `start_date` after the current UTC day or more than 63 days back with `DeepL::Exceptions::BadRequest`; the data runs up to the previous UTC day. Use `group_by:` (`DeepL::Constants::LanguagePairUsageGroupBy::KEY`) to split the usage by API key, which sets `api_key` and `api_key_label` of each entry (`-` and `unknown` for keys no longer on the account), and `aggregate_by:` (`DeepL::Constants::CustomTagUsageAggregateBy`) for per-day usage, which sets `usage_date`. `group_by`, `aggregate_by` and `page` are sent only when given, and as given. The results are paginated like the custom tag report: pass `next_page` as `page:`. `group_by` of the report is the list of strings the API returns, empty without `group_by:`. `language_pair_usages` is empty for accounts without language pair-level data. Each `usage` is a `DeepL::Resources::AdminUsageBreakdown`.
+
+```rb
+report = admin_client.get_language_pair_usage_analytics(
+  '2026-10-01', '2026-10-14', group_by: DeepL::Constants::LanguagePairUsageGroupBy::KEY,
+                              aggregate_by: DeepL::Constants::CustomTagUsageAggregateBy::DAY
+)
+report.language_pair_usages.each do |pair|
+  puts "#{pair.usage_date} #{pair.api_key_label} #{pair.source_language}->#{pair.target_language}: " \
+       "#{pair.usage.total_characters}"
 end
 ```
 

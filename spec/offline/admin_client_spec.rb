@@ -308,6 +308,84 @@ describe DeepL::AdminClient do
     end
   end
 
+  describe '#get_language_pair_usage_analytics' do
+    let(:path) { '/v2/admin/analytics/language-pairs' }
+    let(:usage_json) do
+      { total_characters: 120_400, text_translation_characters: 100_000,
+        document_translation_characters: 20_400, text_improvement_characters: 0,
+        speech_to_text_minutes: 1.5, speech_to_speech_minutes: 0.25 }
+    end
+
+    def stub_report(report)
+      stub_request(:get, url(path)).with(query: hash_including({}))
+                                   .to_return(reply({ language_pair_usage_report: report }))
+    end
+
+    it 'sends only the date range without options' do
+      stub_request(:get, url(path))
+        .with(query: { start_date: '2026-10-01', end_date: '2026-10-14' })
+        .to_return(reply({ language_pair_usage_report: {} }))
+
+      client.get_language_pair_usage_analytics('2026-10-01', Date.new(2026, 10, 14))
+    end
+
+    it 'sends group_by, aggregate_by and page as given' do
+      stub_request(:get, url(path))
+        .with(query: { start_date: '2026-10-01', end_date: '2026-10-14', group_by: 'key',
+                       aggregate_by: 'day', page: '2' })
+        .to_return(reply({ language_pair_usage_report: {} }))
+
+      client.get_language_pair_usage_analytics('2026-10-01', '2026-10-14',
+                                               group_by: 'key', aggregate_by: :day, page: 2)
+    end
+
+    it 'parses a report grouped by key and aggregated by day' do # rubocop:disable RSpec/ExampleLength
+      stub_report(group_by: ['key'], aggregate_by: 'day', start_date: '2026-10-01T00:00:00',
+                  end_date: '2026-10-14T00:00:00', next_page: nil,
+                  language_pair_usages: [{ source_language: 'en', target_language: 'ja',
+                                           api_key: '6909****92c8',
+                                           api_key_label: 'Production key',
+                                           usage_date: '2026-10-02T00:00:00Z', usage: usage_json }])
+
+      report = client.get_language_pair_usage_analytics('2026-10-01', '2026-10-14')
+
+      expect(report).to have_attributes(group_by: ['key'], aggregate_by: 'day',
+                                        start_date: Time.utc(2026, 10, 1),
+                                        end_date: Time.utc(2026, 10, 14), next_page: nil)
+      expect(report.language_pair_usages.first).to have_attributes(
+        source_language: 'en', target_language: 'ja', api_key: '6909****92c8',
+        api_key_label: 'Production key', usage_date: Time.utc(2026, 10, 2)
+      )
+      expect(report.language_pair_usages.first.usage).to have_attributes(
+        total_characters: 120_400, text_translation_characters: 100_000,
+        document_translation_characters: 20_400, text_improvement_characters: 0,
+        speech_to_text_minutes: 1.5, speech_to_speech_minutes: 0.25
+      )
+    end
+
+    it 'parses period totals without group_by' do
+      stub_report(aggregate_by: 'period', start_date: '2026-10-01T00:00:00',
+                  end_date: '2026-10-14T00:00:00', next_page: nil,
+                  language_pair_usages: [{ source_language: 'en', target_language: 'ja',
+                                           usage: usage_json }])
+
+      report = client.get_language_pair_usage_analytics('2026-10-01', '2026-10-14')
+
+      expect(report).to have_attributes(group_by: [], aggregate_by: 'period', next_page: nil)
+      expect(report.language_pair_usages.first).to have_attributes(
+        source_language: 'en', api_key: nil, api_key_label: nil, usage_date: nil
+      )
+    end
+
+    it 'parses next_page' do
+      stub_report(next_page: 2)
+
+      report = client.get_language_pair_usage_analytics('2026-10-01', '2026-10-14')
+
+      expect(report).to have_attributes(next_page: 2, language_pair_usages: [])
+    end
+  end
+
   describe '#create_developer_key' do
     def stub_create
       stub_request(:post, url('/v2/admin/developer-keys'))

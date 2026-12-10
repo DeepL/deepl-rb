@@ -48,6 +48,18 @@ describe DeepL::AdminClient do
     expect(report.aggregate_by).to eq('day')
   end
 
+  it 'sends GET /v2/admin/analytics/language-pairs and parses the report' do
+    report = client.get_language_pair_usage_analytics(
+      start_date, end_date, group_by: DeepL::Constants::LanguagePairUsageGroupBy::KEY,
+                            aggregate_by: DeepL::Constants::CustomTagUsageAggregateBy::DAY
+    )
+
+    expect(report.start_date).not_to be_nil
+    expect(report.end_date).not_to be_nil
+    expect(report.aggregate_by).to eq('day')
+    expect(report.language_pair_usages).to be_an(Array)
+  end
+
   it 'sends the developer key requests: create, list, rename, set limits and deactivate' do
     key = client.create_developer_key(label: unique_name('developer-key'))
     failure = nil

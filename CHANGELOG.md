@@ -24,6 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   error `DeepL::Exceptions::ExampleDocumentJobError`.
 - `DeepL::TranslationCustomizations#example_document_ids` also accepts
   `DeepL::Resources::ExampleDocument` objects, sent as their ID.
+- Added `DeepL::AdminClient#get_language_pair_usage_analytics` for the usage per source and
+  target language pair, returning a `DeepL::Resources::LanguagePairUsageReport` with
+  `DeepL::Resources::LanguagePairUsage` entries, and the constant
+  `DeepL::Constants::LanguagePairUsageGroupBy`.
 
 ### Deprecated
 - The `translate_text` options `glossary`, `glossary_ids`, `style_rule`, `translation_memory`,

@@ -101,6 +101,30 @@ module DeepL
     end
 
     ##
+    # Retrieves the usage per source and target language pair within a date range. The API
+    # rejects a start date after the current UTC day or more than 63 days back. Results are
+    # paginated: pass the +next_page+ of a report as +page+ to retrieve the following page.
+    #
+    # @param [Date, Time, DateTime, String] start_date Start date, as a +Date+, a +Time+, a
+    #   +DateTime+ or a +YYYY-MM-DD+ string. Dates are UTC calendar days and both the start and
+    #   the end day are included. For +Time+ and +DateTime+ values the UTC date of that moment is
+    #   sent: +2026-10-20 00:00 +02:00+ is sent as +2026-10-19+.
+    # @param [Date, Time, DateTime, String] end_date End date, in the same format as +start_date+.
+    # @param [String, Symbol, nil] group_by Comma-separated dimensions to group the usage by, see
+    #   +DeepL::Constants::LanguagePairUsageGroupBy+. It is sent as is.
+    # @param [String, Symbol, nil] aggregate_by Aggregate the usage over the whole period or by
+    #   day, see +DeepL::Constants::CustomTagUsageAggregateBy+. It is sent as is.
+    # @param [Integer, nil] page Page number to retrieve.
+    # @return [DeepL::Resources::LanguagePairUsageReport]
+    # @raise [ArgumentError] If a date is invalid.
+    # @raise [DeepL::Exceptions::BadRequest] If the API rejects the date range.
+    def get_language_pair_usage_analytics(start_date, end_date, group_by: nil, aggregate_by: nil,
+                                          page: nil)
+      Requests::Admin::LanguagePairUsageAnalytics.new(api, start_date, end_date, group_by,
+                                                      aggregate_by, page).request
+    end
+
+    ##
     # Creates a developer key. The API uses "DeepL API Key" as label if none is given.
     #
     # Creation is retried only after failures that show the request was not processed (HTTP 429 and
