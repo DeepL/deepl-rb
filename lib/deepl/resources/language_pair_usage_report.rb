@@ -5,8 +5,8 @@
 
 module DeepL
   module Resources
-    # Usage of one language pair. +api_key+ and +api_key_label+ are set only when grouped by key,
-    # +usage_date+ only when aggregated by day.
+    # Usage of one language pair. +api_key+/+api_key_label+ are set only when grouped by key (+-+ and
+    # +unknown+ for deleted keys); +usage_date+ only when aggregated by day.
     class LanguagePairUsage
       attr_reader :source_language, :target_language, :api_key, :api_key_label, :usage_date,
                   :usage
