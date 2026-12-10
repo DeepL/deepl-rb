@@ -15,13 +15,16 @@ module DeepL
       # @return [String, nil] Target language of a rephrase or correct result, +nil+ for text
       #   translation results and if the response does not contain it.
       attr_reader :target_language
+      # @return [DeepL::Resources::TextResultCustomizations, nil] Customizations applied to the
+      #   text, +nil+ if the response does not contain them.
+      attr_reader :customizations
       attr_reader :text, :detected_source_language, :model_type_used
 
       # Positional, not keyword, parameters: Ruby 2.7 would read the response (it has +to_hash+)
       # as keywords.
       def initialize(text, detected_source_language, model_type_used, request = nil, # rubocop:disable Metrics/ParameterLists
                      response = nil, billed_characters = nil, tag_handling_version = nil,
-                     target_language = nil)
+                     target_language = nil, customizations = nil)
         super(request, response)
 
         @text = text
@@ -30,6 +33,7 @@ module DeepL
         @billed_characters = billed_characters
         @tag_handling_version = tag_handling_version
         @target_language = target_language
+        @customizations = customizations
       end
 
       def to_s

@@ -5,7 +5,7 @@
 
 module DeepL
   module Requests
-    class Translate < Base
+    class Translate < Base # rubocop:disable Metrics/ClassLength
       STRING_TO_BOOLEAN_MAP = { '1' => true, '0' => false }.freeze
       BOOLEAN_TO_STRING_MAP = { true => '1', false => '0' }.freeze
       STRING_TO_BOOLEAN_CONVERSION = ->(value) { STRING_TO_BOOLEAN_MAP[value] }
@@ -30,12 +30,18 @@ module DeepL
         ignore_tags: STRING_TO_ARRAY_CONVERSION,
         custom_instructions: STRING_TO_SINGLE_ELEMENT_ARRAY_CONVERSION
       }.freeze
+      # Options that cannot be combined with +customizations+, in the order the conflict check
+      # names them.
+      CUSTOMIZATIONS_CONFLICTS = %i[glossary glossary_ids style_rule style_profile
+                                    translation_memory translation_memory_threshold
+                                    custom_instructions].freeze
+      DEPRECATED_OPTIONS = (CUSTOMIZATIONS_CONFLICTS - [:style_profile]).freeze
 
       accepts_options :glossary, :glossary_ids, :style_rule, :style_profile, :translation_memory,
                       :translation_memory_threshold, :formality, :split_sentences,
                       :preserve_formatting, :context, :tag_handling, :tag_handling_version,
                       :outline_detection, :splitting_tags, :non_splitting_tags, :ignore_tags,
-                      :model_type, :custom_instructions
+                      :model_type, :custom_instructions, :customizations
 
       attr_reader :text, :source_lang, :target_lang, :ignore_tags, :splitting_tags,
                   :non_splitting_tags, :model_type, :custom_instructions, :tag_handling_version
@@ -45,6 +51,8 @@ module DeepL
         @text = text
         @source_lang = source_lang
         @target_lang = target_lang
+        validate_customizations!
+        warn_deprecated_options
         validate_text!(text)
         validate_languages!(source_lang, target_lang)
         validate_translation_memory_threshold!
@@ -75,6 +83,8 @@ module DeepL
         payload[:glossary_ids] = glossary_ids unless glossary_ids.nil?
         glossary_id = build_glossary_param
         payload[:glossary_id] = glossary_id unless glossary_id.nil?
+        customizations = build_customizations_param
+        payload[:customizations] = customizations unless customizations.nil?
 
         build_texts(*execute_request_with_retries(post_request(payload)))
       end
@@ -98,19 +108,91 @@ module DeepL
         end
       end
 
+      # @raise [DeepL::Exceptions::CustomizationsConflictError] If +customizations+ is combined
+      #   with one of CUSTOMIZATIONS_CONFLICTS.
+      # @raise [ArgumentError] If +customizations+ is not a DeepL::TranslationCustomizations.
+      def validate_customizations!
+        customizations = option(:customizations)
+        return if customizations.nil?
+
+        unless customizations.is_a?(TranslationCustomizations)
+          raise ArgumentError, '`customizations` must be a DeepL::TranslationCustomizations'
+        end
+
+        conflict = CUSTOMIZATIONS_CONFLICTS.find { |name| !option(name).nil? }
+        return if conflict.nil?
+
+        raise Exceptions::CustomizationsConflictError,
+              "`customizations` cannot be combined with the `#{conflict}` option"
+      end
+
+      def warn_deprecated_options
+        DEPRECATED_OPTIONS.each do |name|
+          next if option(name).nil?
+
+          Deprecation.warn_once_at_caller(
+            "option #{name}",
+            "[DEPRECATION] The #{name} option is deprecated, use customizations instead."
+          )
+        end
+      end
+
+      # Removes the +customizations+ option and returns its wire object with only the set fields.
+      def build_customizations_param # rubocop:disable Metrics/AbcSize, Metrics/MethodLength
+        given = delete_option(:customizations)
+        return nil if given.nil?
+
+        {
+          glossary_ids: given.glossary_ids && Array(given.glossary_ids).map do |glossary|
+            glossary_id_string('An entry of `customizations.glossary_ids`', glossary)
+          end,
+          style_rule_id: given.style_rule && resource_id!('`customizations.style_rule`',
+                                                          given.style_rule,
+                                                          [DeepL::Resources::StyleRule], :style_id),
+          custom_instructions: STRING_TO_SINGLE_ELEMENT_ARRAY_CONVERSION[given.custom_instructions],
+          translation_memories: given.translation_memories&.map { translation_memory_entry(_1) },
+          example_document_ids: given.example_document_ids,
+          on_no_match: given.on_no_match
+        }.compact
+      end
+
+      def translation_memory_entry(memory)
+        entry = { id: resource_id!('A `customizations.translation_memories` entry',
+                                   memory.translation_memory,
+                                   [DeepL::Resources::TranslationMemory], :translation_memory_id) }
+        entry[:threshold] = memory.threshold unless memory.threshold.nil?
+        entry
+      end
+
       def build_texts(request, response)
         data = JSON.parse(response.body)
 
-        texts = data['translations'].map do |translation|
-          Resources::Text.new(
-            translation['text'], translation['detected_source_language'],
-            translation['model_type_used'], request, response,
-            Utils::NumberParser.optional_count(translation['billed_characters']),
-            optional_string(translation['tag_handling_version'])
+        texts = data['translations'].map { build_text(request, response, _1) }
+        text.is_a?(Array) ? texts : texts.first
+      end
+
+      def build_text(request, response, translation)
+        Resources::Text.new(
+          translation['text'], translation['detected_source_language'],
+          translation['model_type_used'], request, response,
+          Utils::NumberParser.optional_count(translation['billed_characters']),
+          optional_string(translation['tag_handling_version']), nil,
+          build_result_customizations(translation['customizations'])
+        )
+      end
+
+      def build_result_customizations(data)
+        return nil if data.nil?
+
+        skipped = data['skipped_translation_memories']&.map do |entry|
+          Resources::SkippedTranslationMemory.new(
+            translation_memory_id: entry['translation_memory_id'], reason: entry['reason']
           )
         end
-
-        text.is_a?(Array) ? texts : texts.first
+        Resources::TextResultCustomizations.new(
+          glossary_ids: data['glossary_ids'], skipped_translation_memories: skipped,
+          translation_memory_search_capped: data['translation_memory_search_capped']
+        )
       end
 
       def optional_string(value)

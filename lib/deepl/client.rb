@@ -85,28 +85,39 @@ module DeepL
     # @param [String] target_lang Target language.
     # @param [Hash] options Translation options. Any other option raises ArgumentError before a
     #   request is sent:
-    #   * +:glossary+ - A glossary ID, `DeepL::Resources::Glossary` or
-    #     `DeepL::Resources::MultilingualGlossary`, sent as +glossary_id+.
-    #   * +:glossary_ids+ - Up to 5 glossaries (IDs or objects). Cannot be combined with
-    #     +:glossary+. Without +source_lang+, the API detects it.
-    #   * +:style_rule+, +:style_profile+, +:translation_memory+ - An ID or the resource object.
-    #     +nil+ leaves it unset.
+    #   * +:customizations+ - A DeepL::TranslationCustomizations: glossaries, style rule,
+    #     custom instructions, translation memories, example documents and +on_no_match+. Only
+    #     its set fields are sent. Cannot be combined with +:glossary+, +:glossary_ids+,
+    #     +:style_rule+, +:style_profile+, +:translation_memory+, +:translation_memory_threshold+
+    #     or +:custom_instructions+.
+    #   * +:glossary+ - Deprecated, use +:customizations+ instead. A glossary ID,
+    #     `DeepL::Resources::Glossary` or `DeepL::Resources::MultilingualGlossary`, sent as
+    #     +glossary_id+.
+    #   * +:glossary_ids+ - Deprecated, use +:customizations+ instead. Up to 5 glossaries (IDs or
+    #     objects). Cannot be combined with +:glossary+. Without +source_lang+, the API detects it.
+    #   * +:style_profile+ - An ID or the style profile object. +nil+ leaves it unset.
+    #   * +:style_rule+, +:translation_memory+ - Deprecated, use +:customizations+ instead. An ID
+    #     or the resource object. +nil+ leaves it unset.
     #   * +:split_sentences+ - +true+/+false+ are sent as +'1'+/+'0'+.
-    #   * +:custom_instructions+ - An array of instructions; a string is one instruction.
+    #   * +:custom_instructions+ - Deprecated, use +:customizations+ instead. An array of
+    #     instructions; a string is one instruction.
     #   * +:extra_body_parameters+ - A hash added to the request body last; replaces fields of
     #     the same name.
     #   * +:formality+, +:context+, +:tag_handling+, +:tag_handling_version+, +:model_type+,
     #     +:preserve_formatting+, +:outline_detection+, +:splitting_tags+, +:non_splitting_tags+,
     #     +:ignore_tags+ - Sent unchanged.
-    #   * +:translation_memory_threshold+ - Integer 0-100. Requires +:translation_memory+.
+    #   * +:translation_memory_threshold+ - Deprecated, use +:customizations+ instead. Integer
+    #     0-100. Requires +:translation_memory+.
     # @return [DeepL::Resources::Text, Array<DeepL::Resources::Text>] One result for a string,
     #   an array for an array (also for a one-element array).
+    # @raise [DeepL::Exceptions::CustomizationsConflictError] If +:customizations+ is combined
+    #   with one of the options it cannot be combined with; nothing is sent.
     # @raise [ArgumentError] If +text+ is empty or contains an empty string, +target_lang+ or a
     #   given +source_lang+ is empty, an option is unknown, the glossary options are combined or
     #   more than 5 are given, +:glossary+, +:style_rule+, +:style_profile+, +:translation_memory+
-    #   or an entry of +:glossary_ids+ is an empty ID or a resource object without its ID, or
-    #   +:translation_memory_threshold+ is set without +:translation_memory+ or is not from 0 to
-    #   100; nothing is sent.
+    #   or an entry of +:glossary_ids+ is an empty ID or a resource object without its ID (also
+    #   inside +:customizations+), or +:translation_memory_threshold+ is set without
+    #   +:translation_memory+ or is not from 0 to 100; nothing is sent.
     def translate_text(text, source_lang, target_lang, **options)
       Requests::Translate.new(api, text, source_lang, target_lang, options).request
     end

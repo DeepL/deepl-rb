@@ -182,7 +182,8 @@ puts translation.billed_characters
 Each result has `text`, `detected_source_language`, `billed_characters` (the characters
 billed for the text; the library always asks the API for it), `model_type_used` and
 `tag_handling_version` (the tag handling version the API used, when tag handling was
-requested). A field the response does not contain is `nil`.
+requested) and `customizations` (see [Customizations](#customizations)). A field the response
+does not contain is `nil`.
 
 An empty text (an empty string, an empty array or an array with an empty string), an empty
 `target_lang` and an empty `source_lang` (pass `nil` to detect the source language) raise
@@ -264,20 +265,58 @@ This would use next-gen translation models for the translation. The available va
 - `'latency_optimized'`: use a translation model that minimizes response time, at the cost
   of translation quality.
 
-To translate with custom instructions, supply the `custom_instructions` parameter, an array
-of instructions. A single string is sent as one instruction, commas included:
+#### Customizations
+
+Glossaries, a style rule, custom instructions, translation memories and example documents are
+passed to `translate_text` in the `customizations` option, a
+`DeepL::TranslationCustomizations`. Only the fields you set are sent:
 
 ```rb
-translation = client.translate_text 'Hello, world!', 'EN', 'DE',
-                                    custom_instructions: ['Use informal language', 'Be concise']
+customizations = DeepL::TranslationCustomizations.new(
+  glossary_ids: ['aa48c7f0-0d02-413e-8a06-d5bbf0ca7a6e', glossary],
+  style_rule: 'dca2e053-8ae5-45e6-a0d2-881156e7f4e4',
+  custom_instructions: ['Use informal language', 'Be concise'],
+  translation_memories: [DeepL::TranslationMemoryCustomization.new('YOUR_TM_ID', threshold: 80)],
+  example_document_ids: ['YOUR_EXAMPLE_DOCUMENT_ID'],
+  on_no_match: DeepL::Constants::OnNoMatch::SKIP
+)
+translation = client.translate_text 'Hello, world!', 'EN', 'DE', customizations: customizations
 
-puts translation.text
+puts translation.customizations&.glossary_ids
 ```
 
-Up to 10 custom instructions can be specified, each with a maximum of 300 characters.
-The target language must be `de`, `en`, `es`, `fr`, `it`, `ja`, `ko`, `zh` or any variants.
-Note that using `custom_instructions` will automatically use `quality_optimized` models,
-and cannot be combined with `model_type: 'latency_optimized'`.
+- `glossary_ids`: glossary IDs, `Glossary` or `MultilingualGlossary` objects.
+- `style_rule`: a style rule ID or a `StyleRule` object.
+- `custom_instructions`: an array of instructions; a single string is sent as one instruction,
+  commas included. Up to 10 instructions of up to 300 characters; the target language must be
+  `de`, `en`, `es`, `fr`, `it`, `ja`, `ko`, `zh` or any variants. Custom instructions
+  automatically use `quality_optimized` models and cannot be combined with
+  `model_type: 'latency_optimized'`.
+- `translation_memories`: `DeepL::TranslationMemoryCustomization` entries, each a translation
+  memory ID or `TranslationMemory` object and an optional `threshold:`. One threshold applies to
+  all translation memories: set it on the first entry or give every entry the same value.
+- `example_document_ids`: example document IDs.
+- `on_no_match`: what happens to a text when a glossary has no dictionary for its language pair:
+  `DeepL::Constants::OnNoMatch::FAIL` (the API default) rejects the request,
+  `DeepL::Constants::OnNoMatch::SKIP` translates it without that glossary. Any other string is
+  sent as given.
+
+The API checks the limits of these fields. `customizations` cannot be combined with
+`glossary`, `glossary_ids`, `style_rule`, `style_profile`, `translation_memory`,
+`translation_memory_threshold` or `custom_instructions`; such a call raises
+`DeepL::Exceptions::CustomizationsConflictError` (an `ArgumentError`) naming the option before
+anything is sent.
+
+Each result's `customizations` is a `DeepL::Resources::TextResultCustomizations`, or `nil` when
+the response has none, with `glossary_ids` (the glossaries applied to this text; empty when every
+glossary was skipped), `skipped_translation_memories` (`DeepL::Resources::SkippedTranslationMemory`
+objects with `translation_memory_id` and `reason`) and `translation_memory_search_capped`. Any
+field the response does not contain is `nil`.
+
+The text translation options `glossary`, `glossary_ids`, `style_rule`, `translation_memory`,
+`translation_memory_threshold` and `custom_instructions` are deprecated in favour of
+`customizations`; they keep working until the next major version. With Ruby's deprecation
+warnings on (`ruby -W:deprecated`), the first use of each prints a warning.
 
 The following parameters will be automatically converted:
 
@@ -290,13 +329,14 @@ The following parameters will be automatically converted:
 | `non_splitting_tags`  | Converts arrays to strings joining by commas
 | `ignore_tags`         | Converts arrays to strings joining by commas
 | `formality`           | No conversion applied
-| `glossary`            | A glossary ID string, a `Glossary` or a `MultilingualGlossary` object, sent as `glossary_id` (see [Glossaries](#glossaries)); an empty ID or an object without its ID raises `ArgumentError`
-| `style_rule`          | No conversion applied (can be a string ID or a StyleRule object); an empty ID or an object without its ID raises `ArgumentError`
+| `customizations`      | A `DeepL::TranslationCustomizations`, sent as a JSON object with only its set fields (see [Customizations](#customizations))
+| `glossary`            | Deprecated, use `customizations`. A glossary ID string, a `Glossary` or a `MultilingualGlossary` object, sent as `glossary_id` (see [Glossaries](#glossaries)); an empty ID or an object without its ID raises `ArgumentError`
+| `style_rule`          | Deprecated, use `customizations`. No conversion applied (can be a string ID or a StyleRule object); an empty ID or an object without its ID raises `ArgumentError`
 | `style_profile`       | No conversion applied (can be a string ID or a StyleProfile object, see [Style profiles](#style-profiles)); an empty ID or an object without its ID raises `ArgumentError`
-| `translation_memory`  | No conversion applied (can be a string ID or a TranslationMemory object); an empty ID or an object without its ID raises `ArgumentError`
-| `translation_memory_threshold` | No conversion applied (integer 0-100, recommended minimum 75); requires `translation_memory`, otherwise `ArgumentError`
+| `translation_memory`  | Deprecated, use `customizations`. No conversion applied (can be a string ID or a TranslationMemory object); an empty ID or an object without its ID raises `ArgumentError`
+| `translation_memory_threshold` | Deprecated, use `customizations`. No conversion applied (integer 0-100, recommended minimum 75); requires `translation_memory`, otherwise `ArgumentError`
 | `context`             | No conversion applied
-| `custom_instructions` | An array of strings; a string is sent as a one-element array
+| `custom_instructions` | Deprecated, use `customizations`. An array of strings; a string is sent as a one-element array
 | `tag_handling`        | No conversion applied (`DeepL::Constants::TagHandling`)
 | `tag_handling_version` | No conversion applied (`DeepL::Constants::TagHandlingVersion`)
 | `model_type`          | No conversion applied (`DeepL::Constants::ModelType`)
@@ -414,43 +454,38 @@ glossary raises `DeepL::Exceptions::NotFound`. Glossaries with several language 
 managed with the methods in [Multilingual glossaries](#multilingual-glossaries), which also
 handle v2 glossaries.
 
-Glossaries can be used in text and document translation by specifying the
-`glossary` option, a glossary ID or a `Glossary` / `MultilingualGlossary` object. It is sent
-as `glossary_id`:
+In text translation, glossaries are passed in `glossary_ids` of the `customizations` option
+(see [Customizations](#customizations)), as glossary IDs or `Glossary` / `MultilingualGlossary`
+objects:
 
 ```rb
-translation = client.translate_text 'Hello World', 'EN', 'ES', glossary: 'aa48c7f0-0d02-413e-8a06-d5bbf0ca7a6e'
+customizations = DeepL::TranslationCustomizations.new(glossary_ids: [glossary])
+translation = client.translate_text "I wish we had a car.", 'EN', 'ES',
+                                    customizations: customizations
 
-puts translation.class
-# => DeepL::Resources::Text
-puts translation.text
-# => 'Hola Tierra'
-
-translation = client.translate_text "I wish we had a car.", 'EN', 'ES', glossary: glossary
-
-puts translation.class
-# => DeepL::Resources::Text
 puts translation.text
 # => Ojalá tuviéramos un auto.
 ```
 
-To use more than one glossary at once, specify the `glossary_ids` option with an
-array of up to 5 glossary IDs (as strings, `DeepL::Resources::Glossary` or
-`DeepL::Resources::MultilingualGlossary` objects) instead of `glossary`. This works for both text and document
-translation. `glossary_ids` cannot be combined with `glossary`,
-and raises `ArgumentError` if this rule is violated, more than 5 IDs are
-provided, or an entry is an empty ID or a glossary without its ID. For text
-translation, a glossary (`glossary` or `glossary_ids`) can be used without
-`source_lang`: the API detects the source language and uses the
-glossary's dictionary for the detected language pair. Document translation with
+Document translation takes the `glossary` option, a glossary ID or a `Glossary` /
+`MultilingualGlossary` object, sent as `glossary_id`. The text translation options `glossary`
+and `glossary_ids` are deprecated in favour of `customizations`:
+
+```rb
+handle = client.translate_document_upload 'my_document.docx', 'EN', 'ES',
+                                          glossary: 'aa48c7f0-0d02-413e-8a06-d5bbf0ca7a6e'
+```
+
+To use more than one glossary at once in document translation, specify the `glossary_ids`
+option with an array of up to 5 glossary IDs (as strings, `DeepL::Resources::Glossary` or
+`DeepL::Resources::MultilingualGlossary` objects) instead of `glossary`. `glossary_ids` cannot
+be combined with `glossary`, and raises `ArgumentError` if this rule is violated, more than 5
+IDs are provided, or an entry is an empty ID or a glossary without its ID. For text
+translation, glossaries can be used without `source_lang`: the API detects the source language
+and uses the glossary's dictionary for the detected language pair. Document translation with
 `glossary` or `glossary_ids` requires `source_lang` and raises `ArgumentError` without it:
 
 ```rb
-# Text translation with multiple glossaries
-translation = client.translate_text 'Hello World', 'EN', 'ES',
-                                    glossary_ids: ['aa48c7f0-0d02-413e-8a06-d5bbf0ca7a6e',
-                                                   'bb59d8g1-1e13-524f-9b17-e6ccg1db8b7f']
-
 # Document translation with multiple glossaries
 handle = client.translate_document_upload 'my_document.docx', 'EN', 'ES',
                                           glossary_ids: ['aa48c7f0-0d02-413e-8a06-d5bbf0ca7a6e',
@@ -780,20 +815,26 @@ client.delete_style_rule('YOUR_STYLE_ID')
 
 #### Using style rules in translations
 
-Style rules can be used in `translate_text` by specifying the `style_rule` option
-with either a style rule ID string or a `StyleRule` object:
+Style rules can be used in `translate_text` by setting `style_rule` in the `customizations`
+option (see [Customizations](#customizations)) to either a style rule ID string or a
+`StyleRule` object. The text translation option `style_rule` is deprecated in favour of it:
 
 ```rb
 # Using a style rule ID
-translation = client.translate_text('Hello World', 'EN', 'ES',
-                                    style_rule: 'dca2e053-8ae5-45e6-a0d2-881156e7f4e4')
+customizations = DeepL::TranslationCustomizations.new(
+  style_rule: 'dca2e053-8ae5-45e6-a0d2-881156e7f4e4'
+)
+translation = client.translate_text('Hello World', 'EN', 'ES', customizations: customizations)
 
 # Or using a StyleRule object
 style_rule = client.get_all_style_rules.first
-translation = client.translate_text('Hello World', 'EN', 'ES', style_rule: style_rule)
+translation = client.translate_text(
+  'Hello World', 'EN', 'ES',
+  customizations: DeepL::TranslationCustomizations.new(style_rule: style_rule)
+)
 ```
 
-The same `style_rule` option can be passed to document translation
+A `style_rule` option can be passed to document translation
 (`translate_document` or `translate_document_upload`), accepting either a style
 rule ID string or a `StyleRule` object:
 
@@ -1163,29 +1204,35 @@ client.delete_translation_memory('YOUR_TM_ID')
 
 #### Using a translation memory in translations
 
-Pass the `translation_memory` option to `translate_text` to use a translation
-memory. You can pass either a string containing the translation memory ID, or a
-`TranslationMemory` object. Use `translation_memory_threshold` to control the
-minimum matching percentage for fuzzy matches (0-100, recommended minimum of
-75%). It requires `translation_memory`; without it, or with a value outside 0 to
-100, it raises `ArgumentError` before anything is sent.
+To use translation memories in `translate_text`, set `translation_memories` in the
+`customizations` option (see [Customizations](#customizations)) to
+`DeepL::TranslationMemoryCustomization` entries. Each takes a translation memory ID string or a
+`TranslationMemory` object and an optional `threshold:`, the minimum matching percentage for
+fuzzy matches (the API defaults to 75). The text translation options `translation_memory` and
+`translation_memory_threshold` are deprecated in favour of it.
 
 ```rb
 # Using a translation memory ID
-translation = client.translate_text('Hello, world!', 'EN', 'DE',
-                                    translation_memory: 'YOUR_TM_ID',
-                                    translation_memory_threshold: 80)
+memory = DeepL::TranslationMemoryCustomization.new('YOUR_TM_ID', threshold: 80)
+translation = client.translate_text(
+  'Hello, world!', 'EN', 'DE',
+  customizations: DeepL::TranslationCustomizations.new(translation_memories: [memory])
+)
 
 # Or using a TranslationMemory object
-translation_memories = client.list_translation_memories
-translation = client.translate_text('Hello, world!', 'EN', 'DE',
-                                    translation_memory: translation_memories.first)
+memory = DeepL::TranslationMemoryCustomization.new(client.list_translation_memories.first)
+translation = client.translate_text(
+  'Hello, world!', 'EN', 'DE',
+  customizations: DeepL::TranslationCustomizations.new(translation_memories: [memory])
+)
 ```
 
-The same `translation_memory` and `translation_memory_threshold` options can be
+The `translation_memory` and `translation_memory_threshold` options can be
 passed to document translation via `translate_document_upload` (or
 `translate_document`). The `translation_memory` option accepts either a
-translation memory ID string or a `TranslationMemory` object:
+translation memory ID string or a `TranslationMemory` object. `translation_memory_threshold`
+(0-100) requires `translation_memory`; without it, or with a value outside 0 to 100, it raises
+`ArgumentError` before anything is sent:
 
 ```rb
 handle = client.translate_document_upload('my_document.docx', 'EN', 'DE',

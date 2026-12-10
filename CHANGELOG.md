@@ -5,6 +5,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Added
+- Added the `customizations` option to `DeepL::Client#translate_text`, a
+  `DeepL::TranslationCustomizations` with `glossary_ids`, `style_rule`, `custom_instructions`,
+  `translation_memories` (`DeepL::TranslationMemoryCustomization` entries with an optional
+  `threshold:`), `example_document_ids` and `on_no_match` (`DeepL::Constants::OnNoMatch`).
+  Combined with `glossary`, `glossary_ids`, `style_rule`, `style_profile`, `translation_memory`,
+  `translation_memory_threshold` or `custom_instructions`, it raises the new
+  `DeepL::Exceptions::CustomizationsConflictError` (an `ArgumentError`) before anything is sent.
+- Added `DeepL::Resources::Text#customizations`, a `DeepL::Resources::TextResultCustomizations`
+  with `glossary_ids`, `skipped_translation_memories` (`DeepL::Resources::SkippedTranslationMemory`)
+  and `translation_memory_search_capped`, or `nil` when the response has none.
+
+### Deprecated
+- The `translate_text` options `glossary`, `glossary_ids`, `style_rule`, `translation_memory`,
+  `translation_memory_threshold` and `custom_instructions` are deprecated, use `customizations`
+  instead. They keep working until the next major version and, with Ruby's deprecation warnings
+  on, warn once per process. Document translation options are unchanged.
 
 ## [4.0.1] - 2026-12-07
 ### Fixed

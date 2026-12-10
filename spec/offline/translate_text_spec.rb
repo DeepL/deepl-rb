@@ -213,6 +213,45 @@ describe 'DeepL::Client#translate_text' do
       expect([result.text, result.detected_source_language, result.billed_characters,
               result.tag_handling_version]).to eq(['Hallo', 'EN', nil, nil])
     end
+
+    def stub_translations(*customizations)
+      translations = customizations.each_with_index.map do |value, index|
+        translation = { text: "T#{index}", detected_source_language: 'EN',
+                        billed_characters: index }
+        value == :absent ? translation : translation.merge(customizations: value)
+      end
+      stub_request(:post, url('/v2/translate')).to_return(reply(translations: translations))
+    end
+
+    def customizations_values(result)
+      customizations = result.customizations
+      [customizations.glossary_ids, customizations.skipped_translation_memories,
+       customizations.translation_memory_search_capped]
+    end
+
+    it 'parses the customizations of each text' do
+      skipped = { translation_memory_id: 'tm-1', reason: 'not_found' }
+      stub_translations({ glossary_ids: ['g-1'], skipped_translation_memories: [skipped],
+                          translation_memory_search_capped: true }, { glossary_ids: [] })
+
+      first, second = api_client.translate_text(%w[a b], 'EN', 'DE')
+      entries = first.customizations.skipped_translation_memories
+      expect(customizations_values(first).values_at(0, 2)).to eq([['g-1'], true])
+      expect(entries.map { [_1.translation_memory_id, _1.reason] }).to eq([%w[tm-1 not_found]])
+      expect(customizations_values(second)).to eq([[], nil, nil])
+    end
+
+    it 'leaves missing customizations fields nil and keeps the other fields' do
+      stub_translations(:absent, {}, { skipped_translation_memories: [{}] })
+
+      results = api_client.translate_text(%w[a b c], 'EN', 'DE')
+      expect(results.map { [_1.text, _1.detected_source_language, _1.billed_characters] })
+        .to eq([['T0', 'EN', 0], ['T1', 'EN', 1], ['T2', 'EN', 2]])
+      expect(results[0].customizations).to be_nil
+      expect(customizations_values(results[1])).to eq([nil, nil, nil])
+      entry = results[2].customizations.skipped_translation_memories.first
+      expect([entry.translation_memory_id, entry.reason]).to eq([nil, nil])
+    end
   end
 
   describe 'glossary_ids' do
@@ -265,6 +304,97 @@ describe 'DeepL::Client#translate_text' do
         .to_return(translation_reply)
 
       api_client.translate_text('a', nil, 'DE', extra_body_parameters: { 'target_lang' => 'FR' })
+    end
+  end
+
+  describe 'customizations' do
+    let(:base) { { text: ['a'], source_lang: 'EN', target_lang: 'DE' } }
+
+    it 'sends every field, with references as IDs and as resource objects' do # rubocop:disable RSpec/ExampleLength
+      glossary = DeepL::Resources::Glossary.new({ 'glossary_id' => 'g-2' }, nil, nil)
+      multilingual = DeepL::Resources::MultilingualGlossary.new({ 'glossary_id' => 'g-3' }, nil,
+                                                                nil)
+      rule = DeepL::Resources::StyleRule.new({ 'style_id' => 's-1' }, nil, nil)
+      memory = DeepL::Resources::TranslationMemory.new({ 'translation_memory_id' => 'tm-2' },
+                                                       nil, nil)
+      expect_body(base.merge(customizations: {
+                               glossary_ids: %w[g-1 g-2 g-3], style_rule_id: 's-1',
+                               custom_instructions: %w[x y],
+                               translation_memories: [{ id: 'tm-1', threshold: 80 },
+                                                      { id: 'tm-2' }],
+                               example_document_ids: ['ed-1'], on_no_match: 'skip'
+                             }))
+
+      customizations = DeepL::TranslationCustomizations.new(
+        glossary_ids: ['g-1', glossary, multilingual], style_rule: rule,
+        custom_instructions: %w[x y],
+        translation_memories: [DeepL::TranslationMemoryCustomization.new('tm-1', threshold: 80),
+                               DeepL::TranslationMemoryCustomization.new(memory)],
+        example_document_ids: ['ed-1'], on_no_match: DeepL::Constants::OnNoMatch::SKIP
+      )
+      api_client.translate_text('a', 'EN', 'DE', customizations: customizations)
+    end
+
+    it 'sends a style rule ID and only the set fields' do
+      expect_body(base.merge(customizations: { style_rule_id: 's-1', custom_instructions: ['x'] }))
+      customizations = DeepL::TranslationCustomizations.new(style_rule: 's-1',
+                                                            custom_instructions: ['x'])
+      api_client.translate_text('a', 'EN', 'DE', customizations: customizations)
+    end
+
+    it 'sends only custom_instructions when only they are set' do
+      expect_body(base.merge(customizations: { custom_instructions: ['Be formal'] }))
+      customizations = DeepL::TranslationCustomizations.new(custom_instructions: ['Be formal'])
+      api_client.translate_text('a', 'EN', 'DE', customizations: customizations)
+    end
+
+    it 'sends an empty object as {}' do
+      expect_body(base.merge(customizations: {}))
+      api_client.translate_text('a', 'EN', 'DE',
+                                customizations: DeepL::TranslationCustomizations.new)
+    end
+
+    %i[glossary glossary_ids style_rule style_profile translation_memory
+       translation_memory_threshold custom_instructions].each do |option|
+      it "raises CustomizationsConflictError together with #{option} without sending a request" do
+        expect do
+          api_client.translate_text('a', 'EN', 'DE', option => ['x'],
+                                                     customizations: DeepL::TranslationCustomizations.new)
+        end.to raise_error(DeepL::Exceptions::CustomizationsConflictError,
+                           "`customizations` cannot be combined with the `#{option}` option")
+        expect(DeepL::Exceptions::CustomizationsConflictError.ancestors).to include(ArgumentError)
+      end
+    end
+
+    it 'raises ArgumentError for a customizations value of another type' do
+      expect { api_client.translate_text('a', 'EN', 'DE', customizations: {}) }
+        .to raise_error(ArgumentError, /DeepL::TranslationCustomizations/)
+    end
+  end
+
+  describe 'deprecated options' do
+    around do |example|
+      enabled = Warning[:deprecated]
+      Warning[:deprecated] = true
+      example.run
+    ensure
+      Warning[:deprecated] = enabled
+    end
+
+    { glossary: 'g-1', glossary_ids: ['g-1'], style_rule: 's-1', translation_memory: 'tm-1',
+      translation_memory_threshold: 80, custom_instructions: ['x'] }.each do |option, value|
+      it "warns once that #{option} is deprecated" do
+        options = { option => value }
+        options[:translation_memory] = 'tm-1' if option == :translation_memory_threshold
+        stub_request(:post, url('/v2/translate')).to_return(translation_reply)
+        DeepL::Deprecation.instance_variable_get(:@warned).clear
+        message = "[DEPRECATION] The #{option} option is deprecated, use customizations instead."
+        allow(Warning).to receive(:warn)
+        expect(Warning).to receive(:warn)
+          .with(a_string_including(message), category: :deprecated).once
+
+        2.times { api_client.translate_text('a', 'EN', 'DE', **options) }
+      end
     end
   end
 
