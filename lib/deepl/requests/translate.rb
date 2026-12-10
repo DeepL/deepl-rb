@@ -123,7 +123,7 @@ module DeepL
         return if conflict.nil?
 
         raise Exceptions::CustomizationsConflictError,
-              "`customizations` cannot be combined with the `#{conflict}` option"
+              "Specify either #{conflict} or customizations, not both."
       end
 
       def warn_deprecated_options

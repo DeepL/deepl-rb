@@ -361,7 +361,7 @@ describe 'DeepL::Client#translate_text' do
           api_client.translate_text('a', 'EN', 'DE', option => ['x'],
                                                      customizations: DeepL::TranslationCustomizations.new)
         end.to raise_error(DeepL::Exceptions::CustomizationsConflictError,
-                           "`customizations` cannot be combined with the `#{option}` option")
+                           "Specify either #{option} or customizations, not both.")
         expect(DeepL::Exceptions::CustomizationsConflictError.ancestors).to include(ArgumentError)
       end
     end
