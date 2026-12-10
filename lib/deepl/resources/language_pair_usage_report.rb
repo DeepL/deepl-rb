@@ -5,10 +5,8 @@
 
 module DeepL
   module Resources
-    ##
-    # Usage of a single language pair. +api_key+ and +api_key_label+ are only set when grouped by
-    # key (+-+ and +unknown+ for keys no longer on the account); +usage_date+ is only set when
-    # aggregated by day.
+    # Usage of one language pair. +api_key+ and +api_key_label+ are set only when grouped by key,
+    # +usage_date+ only when aggregated by day.
     class LanguagePairUsage
       attr_reader :source_language, :target_language, :api_key, :api_key_label, :usage_date,
                   :usage
@@ -29,10 +27,8 @@ module DeepL
       end
     end
 
-    ##
-    # Language pair usage analytics report. +group_by+ is empty when the request had no
-    # +group_by+; +language_pair_usages+ is empty for accounts without language pair-level data.
-    # +next_page+ is +nil+ on the last page.
+    # Language pair usage analytics report. +group_by+ and +language_pair_usages+ default to empty
+    # arrays; +next_page+ is +nil+ on the last page.
     class LanguagePairUsageReport < Base
       attr_reader :group_by, :aggregate_by, :start_date, :end_date, :next_page,
                   :language_pair_usages
