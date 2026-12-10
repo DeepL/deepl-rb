@@ -342,6 +342,14 @@ describe 'DeepL::Client#translate_text' do
       api_client.translate_text('a', 'EN', 'DE', customizations: customizations)
     end
 
+    it 'sends an ExampleDocument in example_document_ids as its ID' do
+      document = DeepL::Resources::ExampleDocument.new({ 'example_document_id' => 'ed-2' }, nil,
+                                                       nil)
+      expect_body(base.merge(customizations: { example_document_ids: ['ed-2'] }))
+      customizations = DeepL::TranslationCustomizations.new(example_document_ids: [document])
+      api_client.translate_text('a', 'EN', 'DE', customizations: customizations)
+    end
+
     it 'sends only custom_instructions when only they are set' do
       expect_body(base.merge(customizations: { custom_instructions: ['Be formal'] }))
       customizations = DeepL::TranslationCustomizations.new(custom_instructions: ['Be formal'])

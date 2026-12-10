@@ -16,6 +16,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added `DeepL::Resources::Text#customizations`, a `DeepL::Resources::TextResultCustomizations`
   with `glossary_ids`, `skipped_translation_memories` (`DeepL::Resources::SkippedTranslationMemory`)
   and `translation_memory_search_capped`, or `nil` when the response has none.
+- Added example documents: `DeepL::Client#list_example_documents`, `#get_example_document`,
+  `#delete_example_document`, `#create_example_document_import`,
+  `#upload_example_document_file`, `#import_example_document_from_filepath`,
+  `#get_example_document_job` and `#wait_until_example_document_job_done`, with the resources
+  `DeepL::Resources::ExampleDocument`, `ExampleDocumentImport` and `ExampleDocumentJob`, and the
+  error `DeepL::Exceptions::ExampleDocumentJobError`.
+- `DeepL::TranslationCustomizations#example_document_ids` also accepts
+  `DeepL::Resources::ExampleDocument` objects, sent as their ID.
 
 ### Deprecated
 - The `translate_text` options `glossary`, `glossary_ids`, `style_rule`, `translation_memory`,

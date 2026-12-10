@@ -151,9 +151,16 @@ module DeepL
                                                           [DeepL::Resources::StyleRule], :style_id),
           custom_instructions: STRING_TO_SINGLE_ELEMENT_ARRAY_CONVERSION[given.custom_instructions],
           translation_memories: given.translation_memories&.map { translation_memory_entry(_1) },
-          example_document_ids: given.example_document_ids,
+          example_document_ids: example_document_ids_param(given.example_document_ids),
           on_no_match: given.on_no_match
         }.compact
+      end
+
+      def example_document_ids_param(documents)
+        documents && Array(documents).map do |document|
+          resource_id!('An entry of `customizations.example_document_ids`', document,
+                       [DeepL::Resources::ExampleDocument], :example_document_id)
+        end
       end
 
       def translation_memory_entry(memory)

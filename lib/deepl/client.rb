@@ -116,8 +116,9 @@ module DeepL
     #   given +source_lang+ is empty, an option is unknown, the glossary options are combined or
     #   more than 5 are given, +:glossary+, +:style_rule+, +:style_profile+, +:translation_memory+
     #   or an entry of +:glossary_ids+ is an empty ID or a resource object without its ID (also
-    #   inside +:customizations+), or +:translation_memory_threshold+ is set without
-    #   +:translation_memory+ or is not from 0 to 100; nothing is sent.
+    #   inside +:customizations+, as is an entry of its +example_document_ids+), or
+    #   +:translation_memory_threshold+ is set without +:translation_memory+ or is not from 0 to
+    #   100; nothing is sent.
     def translate_text(text, source_lang, target_lang, **options)
       Requests::Translate.new(api, text, source_lang, target_lang, options).request
     end
@@ -1238,6 +1239,145 @@ module DeepL
       translation_memories.wait_until_job_done(job, timeout_s: timeout_s)
     end
 
+    ##
+    # Lists example documents, newest first, one page at a time. Only fully imported documents
+    # are listed. Arguments left +nil+ are not sent.
+    #
+    # @param [Integer, nil] page Index of the page, starting at 0 (API default: 0).
+    # @param [Integer, nil] page_size Example documents per page (API default: 10).
+    # @return [Array<DeepL::Resources::ExampleDocument>]
+    def list_example_documents(page: nil, page_size: nil)
+      example_documents.list({ page: page, page_size: page_size }.compact)
+    end
+
+    ##
+    # Retrieves an example document. Its content cannot be retrieved.
+    #
+    # @param [String, DeepL::Resources::ExampleDocument] example_document ID or example document.
+    # @return [DeepL::Resources::ExampleDocument]
+    # @raise [DeepL::Exceptions::NotFound] If the example document does not exist.
+    # @raise [ArgumentError] If the ID is empty or the object has no ID, before any request.
+    def get_example_document(example_document)
+      example_documents.find(example_document)
+    end
+
+    ##
+    # Deletes an example document. Deleting an already deleted example document succeeds.
+    #
+    # @param [String, DeepL::Resources::ExampleDocument] example_document ID or example document.
+    # @return [nil]
+    # @raise [ArgumentError] If the ID is empty or the object has no ID, before any request.
+    def delete_example_document(example_document)
+      example_documents.destroy(example_document)
+      nil
+    end
+
+    ##
+    # Creates an import job for a new example document. Upload the file to the returned upload
+    # URL with #upload_example_document_file, then wait for the job with
+    # #wait_until_example_document_job_done. Keywords left +nil+ are not sent.
+    #
+    # Creation is retried only after failures that show the request was not processed (HTTP 429 and
+    # transient network failures while connecting, such as DNS resolution errors, refused
+    # connections, unreachable hosts or networks, connection timeouts and resets during the TLS or
+    # proxy handshake), so that a retry cannot create a second import job.
+    #
+    # @param [String] file_name Name of the file, for example +'newsletter.txt'+. Its extension
+    #   decides how the file is read.
+    # @param [Integer] content_length Size of the file in bytes.
+    # @param [String, nil] content_type MIME type of the file.
+    # @param [String, nil] display_name Name of the example document (API default: the file
+    #   name).
+    # @param [Hash, nil] extra_body_parameters A hash added to the request body last.
+    # @return [DeepL::Resources::ExampleDocumentImport] The job ID and the upload URL.
+    # @raise [ArgumentError] If +file_name+ is empty or +content_length+ is not positive, before
+    #   any request.
+    def create_example_document_import(file_name, content_length, content_type: nil,
+                                       display_name: nil, extra_body_parameters: nil)
+      example_documents.create_import(file_name, content_length,
+                                      content_type: content_type, display_name: display_name,
+                                      extra_body_parameters: extra_body_parameters)
+    end
+
+    ##
+    # Uploads a file to the upload URL of an example document import job, which starts the
+    # processing. The upload URL is a pre-signed storage URL: no +Authorization+ header and no
+    # configured +headers+ are sent to it.
+    #
+    # @param [DeepL::Resources::ExampleDocumentImport, String] example_document_import The
+    #   import, or its upload URL.
+    # @param [String] content Content of the file.
+    # @param [String, nil] content_type MIME type of the file, must match the one of the import
+    #   job if that declared one. +nil+ sends +application/octet-stream+.
+    # @return [nil]
+    # @raise [DeepL::Exceptions::Error] If the storage URL replies with a non-2xx status; the error
+    #   carries +http_status_code+, and +should_retry?+ is true for 429 and 5xx.
+    # @raise [ArgumentError] If the upload URL is empty, before any request.
+    def upload_example_document_file(example_document_import, content, content_type: nil)
+      example_documents.upload_file(example_document_import, content, content_type: content_type)
+    end
+
+    ##
+    # Imports a file as a new example document: creates the import job, uploads the file and
+    # waits until the job is completed. The file name sent is the base name of +input_path+; its
+    # extension decides how the file is read.
+    #
+    # Creating the import job is retried only after failures that show the request was not processed
+    # (HTTP 429 and transient network failures while connecting, such as DNS resolution errors,
+    # refused connections, unreachable hosts or networks, connection timeouts and resets during the
+    # TLS or proxy handshake), so that a retry cannot create a second import job.
+    #
+    # @param [String] input_path Path of the file.
+    # @param [String, nil] display_name Name of the example document (API default: the file
+    #   name).
+    # @param [String, nil] content_type MIME type of the file, declared in the import job and
+    #   sent with the upload. +nil+ declares none and uploads as +application/octet-stream+.
+    # @param [Numeric, nil] timeout_s Maximum time in seconds to wait for the job, +nil+ to wait
+    #   until it is completed. The API reports +awaiting_input+ for a while after the upload.
+    # @param [Hash, nil] extra_body_parameters A hash added to the body of the import job request
+    #   last.
+    # @return [DeepL::Resources::ExampleDocumentJob] The completed job; its
+    #   +example_document_id+ is the ID of the new example document.
+    # @raise [ArgumentError] If the file does not exist, before any request is sent.
+    # @raise [DeepL::Exceptions::ExampleDocumentJobError] For any other failure, the original
+    #   error as +cause+: an empty or unreadable file (before any request), an invalid argument or
+    #   failure of the job creation, a failed upload, a job that fails or expires (with the API's
+    #   error message), or an expired +timeout_s+. +job_id+ is set once the job was created, +job+
+    #   is the last status fetched (+nil+ before the first status check); +http_status_code+ and
+    #   +should_retry?+ are those of a DeepL error cause.
+    def import_example_document_from_filepath(input_path, display_name: nil, content_type: nil,
+                                              timeout_s: nil, extra_body_parameters: nil)
+      example_documents.import_from_filepath(
+        input_path, display_name: display_name, content_type: content_type, timeout_s: timeout_s,
+                    extra_body_parameters: extra_body_parameters
+      )
+    end
+
+    ##
+    # Retrieves the status of an example document import job once.
+    #
+    # @param [String, DeepL::Resources::ExampleDocumentJob] job ID or job.
+    # @return [DeepL::Resources::ExampleDocumentJob]
+    # @raise [ArgumentError] If the ID is empty or the object has no ID, before any request.
+    def get_example_document_job(job)
+      example_documents.find_job(job)
+    end
+
+    ##
+    # Polls an example document import job every 5 seconds until it is completed.
+    #
+    # @param [String, DeepL::Resources::ExampleDocumentJob] job ID or job.
+    # @param [Numeric, nil] timeout_s Maximum time to wait in seconds, +nil+ to wait until the
+    #   job is completed, failed or expired. The last wait is cut so that the call never waits
+    #   past +timeout_s+. A job whose file is never uploaded does not finish.
+    # @return [DeepL::Resources::ExampleDocumentJob] The completed job.
+    # @raise [DeepL::Exceptions::Error] If the job fails or expires (with the API's error
+    #   message), or +timeout_s+ expires.
+    # @raise [ArgumentError] If the ID is empty or the object has no ID, before any request.
+    def wait_until_example_document_job_done(job, timeout_s: nil)
+      example_documents.wait_until_job_done(job, timeout_s: timeout_s)
+    end
+
     def inspect
       "#<#{self.class.name} server_url=#{configuration.host}>"
     end
@@ -1248,6 +1388,10 @@ module DeepL
 
     def translation_memories
       @translation_memories ||= Utils::TranslationMemoryOperations.new(api)
+    end
+
+    def example_documents
+      @example_documents ||= Utils::ExampleDocumentOperations.new(api)
     end
 
     def configuration

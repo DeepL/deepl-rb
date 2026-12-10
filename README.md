@@ -50,7 +50,7 @@ client = DeepL::Client.new(ENV.fetch('DEEPL_AUTH_KEY'))
 | ------ | ------- | ----------- |
 | `server_url:` | `https://api-free.deepl.com` for Free keys (ending in `:fx`), else `https://api.deepl.com` | Base URL of the DeepL API: an absolute `http` or `https` URL with a host. A port and a path prefix are kept, trailing slashes are removed. Any other value raises `ArgumentError`. |
 | `headers:` | `{}` | HTTP headers sent with every DeepL API request. A header of the same name, in any casing, replaces the library's, `Authorization` and `User-Agent` included, except `Content-Type`, `Content-Length`, `Transfer-Encoding` and `Host`. Pre-signed storage URLs get only the `User-Agent`. |
-| `max_retries:` | `5` | Retries after the first attempt, for HTTP 429, any 5xx and transient network failures. Requests that create a resource (glossaries, spoken terms, style rule lists and custom instructions, style profiles, document uploads, translation memory import and export jobs) are retried only after HTTP 429 and transient network failures while connecting, such as DNS resolution errors, refused connections, unreachable hosts or networks, connection timeouts and resets during the TLS or proxy handshake, when the API cannot have processed them, so that a retry cannot create a second resource. |
+| `max_retries:` | `5` | Retries after the first attempt, for HTTP 429, any 5xx and transient network failures. Requests that create a resource (glossaries, spoken terms, style rule lists and custom instructions, style profiles, document uploads, translation memory import and export jobs, example document import jobs) are retried only after HTTP 429 and transient network failures while connecting, such as DNS resolution errors, refused connections, unreachable hosts or networks, connection timeouts and resets during the TLS or proxy handshake, when the API cannot have processed them, so that a retry cannot create a second resource. |
 | `timeout:` | `10` | Timeout of each attempt in seconds. A longer backoff interval takes precedence. |
 | `proxy:` | none | Proxy URL (`http://` or `https://`) as a String or `URI`, e.g. `http://user:password@proxy.example:8080`, or a hash with `proxy_addr` and `proxy_port`. Any other value raises `ArgumentError`. |
 | `send_platform_info:` | `true` | Adds the OS and Ruby versions to the `User-Agent`. |
@@ -70,7 +70,8 @@ glossaries (see [Glossaries](#glossaries) and [Multilingual glossaries](#multili
 spoken terms (see
 [Spoken terms](#spoken-terms)), style rules (see [Style Rules](#style-rules)), style profiles
 (see [Style profiles](#style-profiles)), translation memories (see
-[Translation Memories](#translation-memories)) and usage (`get_usage`, see
+[Translation Memories](#translation-memories)), example documents (see
+[Example documents](#example-documents)) and usage (`get_usage`, see
 [Monitor usage](#monitor-usage)).
 
 The module-level API of version 3 (`DeepL.configure`, `DeepL.translate`, `DeepL.glossaries`,
@@ -295,7 +296,8 @@ puts translation.customizations&.glossary_ids
 - `translation_memories`: `DeepL::TranslationMemoryCustomization` entries, each a translation
   memory ID or `TranslationMemory` object and an optional `threshold:`. One threshold applies to
   all translation memories: set it on the first entry or give every entry the same value.
-- `example_document_ids`: example document IDs.
+- `example_document_ids`: example document IDs or `ExampleDocument` objects (see
+  [Example documents](#example-documents)).
 - `on_no_match`: what happens to a text when a glossary has no dictionary for its language pair:
   `DeepL::Constants::OnNoMatch::FAIL` (the API default) rejects the request,
   `DeepL::Constants::OnNoMatch::SKIP` translates it without that glossary. Any other string is
@@ -1238,6 +1240,118 @@ translation memory ID string or a `TranslationMemory` object. `translation_memor
 handle = client.translate_document_upload('my_document.docx', 'EN', 'DE',
                                           translation_memory: 'YOUR_TM_ID',
                                           translation_memory_threshold: 80)
+```
+
+### Example documents
+
+An example document is a document written in the language you translate into. Translations
+that reference it adapt to its style, tone and terminology. Only fully imported documents are
+example documents, their content cannot be retrieved, and they cannot be edited: import a new
+one instead.
+
+`DeepL::Client` manages them with `list_example_documents`, `get_example_document`,
+`import_example_document_from_filepath` and `delete_example_document`, plus the single steps
+of an import described below. Every method that takes an example document accepts either its
+ID or a `DeepL::Resources::ExampleDocument`, and every method that takes a job accepts its ID
+or a `DeepL::Resources::ExampleDocumentJob`. An empty ID or upload URL, or an object without
+one, raises `ArgumentError` before any request is sent.
+
+#### Listing and retrieving example documents
+
+`list_example_documents` returns one page of `ExampleDocument` objects, newest first. It
+accepts the optional keywords `page` (0-indexed) and `page_size`; keywords left `nil` are not
+sent. `get_example_document` retrieves one example document.
+
+```rb
+client.list_example_documents(page: 0, page_size: 10).each do |document|
+  puts "#{document.name} (#{document.example_document_id})"
+  puts "  Language: #{document.source_language}, created: #{document.creation_time}"
+end
+
+document = client.get_example_document('YOUR_EXAMPLE_DOCUMENT_ID')
+```
+
+`source_language` is the language the document is written in, detected during the import; the
+document applies to translations into this language.
+
+#### Importing an example document
+
+`import_example_document_from_filepath` creates a new example document from a file. It creates
+the import job, uploads the file and waits until the job is completed, and returns the
+`ExampleDocumentJob`; its `example_document_id` is the ID of the new example document. The
+file name sent is the base name of the path, and its extension decides how the file is read
+(for example `.txt`, `.docx`, `.pptx`, `.xlsx`, `.html`, `.md`, `.srt`, `.xliff` or `.pdf`).
+The optional keywords are `display_name` (defaults to the file name), `content_type` (the
+MIME type, declared in the job and sent with the upload; without it none is declared and the
+upload is sent as `application/octet-stream`), `timeout_s` and `extra_body_parameters`.
+
+It raises an `ArgumentError` before any request if the file does not exist. Every other failure
+raises a `DeepL::Exceptions::ExampleDocumentJobError` with the original error as `cause`: an
+empty or unreadable file (before any request), a failed job creation or upload, a job that
+fails or expires (with the API's error message), and an expired `timeout_s`. Its `job_id` is
+set as soon as the job was created, and its `job` is the last job status fetched (`nil` before
+the first status check).
+
+```rb
+job = client.import_example_document_from_filepath('newsletter.txt',
+                                                   display_name: 'Member newsletter',
+                                                   timeout_s: 300)
+
+puts job.status
+# => 'completed'
+puts job.example_document_id
+# => '32f1815a-be0b-4ed8-9e73-d375f0131295'
+puts job.result.skipped_chunk_count
+# => 0
+```
+
+`skipped_chunk_count` is the number of passages of the document that were not stored; a
+non-zero value does not mean the import failed.
+
+The three steps can also be performed separately with `create_example_document_import`,
+`upload_example_document_file` and `wait_until_example_document_job_done`.
+`create_example_document_import` accepts `content_type`, `display_name` and
+`extra_body_parameters`; keywords left `nil` are not sent. An empty file name or a
+`content_length` that is not positive raises `ArgumentError` before any request. As for
+translation memories, the upload URL is a pre-signed storage URL: the upload is sent without an
+authorization header, and a non-2xx reply raises a plain `DeepL::Exceptions::Error` carrying
+`http_status_code`.
+
+```rb
+content = File.binread('newsletter.txt')
+created = client.create_example_document_import('newsletter.txt', content.bytesize,
+                                                display_name: 'Member newsletter')
+client.upload_example_document_file(created, content)
+job = client.wait_until_example_document_job_done(created.job_id, timeout_s: 300)
+```
+
+`get_example_document_job` returns the current status of an import job once, and
+`wait_until_example_document_job_done` polls it every five seconds until it is completed,
+raising a `DeepL::Exceptions::Error` with the API's error message if the job failed or expired.
+As for translation memory jobs, the job reports `awaiting_input` for a while after the upload,
+`done?` is `true` once the job is completed, `ok?` is `false` once it failed or expired, and a
+status the library does not know is kept as a string.
+
+#### Deleting an example document
+
+`delete_example_document` deletes an example document and returns `nil`. Deleting an example
+document that was already deleted succeeds.
+
+```rb
+client.delete_example_document('YOUR_EXAMPLE_DOCUMENT_ID')
+```
+
+#### Using an example document in translations
+
+Set `example_document_ids` in the `customizations` option of `translate_text` (see
+[Customizations](#customizations)) to example document IDs or `ExampleDocument` objects:
+
+```rb
+document = client.get_example_document('YOUR_EXAMPLE_DOCUMENT_ID')
+translation = client.translate_text(
+  'Hello, world!', 'EN', 'DE',
+  customizations: DeepL::TranslationCustomizations.new(example_document_ids: [document])
+)
 ```
 
 ### Monitor usage

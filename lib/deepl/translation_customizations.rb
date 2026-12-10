@@ -18,7 +18,8 @@ module DeepL
     attr_reader :custom_instructions
     # @return [Array<DeepL::TranslationMemoryCustomization>, nil] Translation memories to use.
     attr_reader :translation_memories
-    # @return [Array<String>, nil] Example document IDs.
+    # @return [Array<String, DeepL::Resources::ExampleDocument>, nil] Example documents to use,
+    #   as IDs or objects; sent as +example_document_ids+.
     attr_reader :example_document_ids
     # @return [String, nil] What happens to a text when a glossary has no dictionary for its
     #   language pair (see +DeepL::Constants::OnNoMatch+); sent as given.
