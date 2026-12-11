@@ -108,6 +108,10 @@ module DeepL
     #     +:ignore_tags+ - Sent unchanged.
     #   * +:translation_memory_threshold+ - Deprecated, use +:customizations+ instead. Integer
     #     0-100. Requires +:translation_memory+.
+    #   * +:show_translation_memory_matches+ - +true+ returns the translation memory segments used
+    #     for each text in its +customizations.translation_memory_matches+. The request needs a
+    #     translation memory (also through +:customizations+ or +:style_profile+), otherwise the
+    #     API rejects it. Can be combined with +:customizations+.
     # @return [DeepL::Resources::Text, Array<DeepL::Resources::Text>] One result for a string,
     #   an array for an array (also for a one-element array).
     # @raise [DeepL::Exceptions::CustomizationsConflictError] If +:customizations+ is combined

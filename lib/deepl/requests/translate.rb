@@ -25,6 +25,7 @@ module DeepL
         split_sentences: BOOLEAN_TO_STRING_CONVERSION,
         preserve_formatting: STRING_TO_BOOLEAN_CONVERSION,
         outline_detection: STRING_TO_BOOLEAN_CONVERSION,
+        show_translation_memory_matches: STRING_TO_BOOLEAN_CONVERSION,
         splitting_tags: STRING_TO_ARRAY_CONVERSION,
         non_splitting_tags: STRING_TO_ARRAY_CONVERSION,
         ignore_tags: STRING_TO_ARRAY_CONVERSION,
@@ -38,8 +39,9 @@ module DeepL
       DEPRECATED_OPTIONS = (CUSTOMIZATIONS_CONFLICTS - [:style_profile]).freeze
 
       accepts_options :glossary, :glossary_ids, :style_rule, :style_profile, :translation_memory,
-                      :translation_memory_threshold, :formality, :split_sentences,
-                      :preserve_formatting, :context, :tag_handling, :tag_handling_version,
+                      :translation_memory_threshold, :show_translation_memory_matches,
+                      :formality, :split_sentences, :preserve_formatting, :context,
+                      :tag_handling, :tag_handling_version,
                       :outline_detection, :splitting_tags, :non_splitting_tags, :ignore_tags,
                       :model_type, :custom_instructions, :customizations
 
@@ -191,19 +193,38 @@ module DeepL
       def build_result_customizations(data)
         return nil if data.nil?
 
-        skipped = data['skipped_translation_memories']&.map do |entry|
-          Resources::SkippedTranslationMemory.new(
-            translation_memory_id: entry['translation_memory_id'], reason: entry['reason']
-          )
-        end
+        skipped = data['skipped_translation_memories']&.map { build_skipped_translation_memory(_1) }
+        matches = data['translation_memory_matches']&.map { build_translation_memory_match(_1) }
         Resources::TextResultCustomizations.new(
           glossary_ids: data['glossary_ids'], skipped_translation_memories: skipped,
-          translation_memory_search_capped: data['translation_memory_search_capped']
+          translation_memory_search_capped: data['translation_memory_search_capped'],
+          translation_memory_matches: matches
+        )
+      end
+
+      def build_skipped_translation_memory(entry)
+        Resources::SkippedTranslationMemory.new(
+          translation_memory_id: entry['translation_memory_id'], reason: entry['reason']
+        )
+      end
+
+      def build_translation_memory_match(entry)
+        Resources::TranslationMemoryMatch.new(
+          translation_memory_id: entry['translation_memory_id'], segment_id: entry['segment_id'],
+          match_score: optional_float(entry['match_score']),
+          text_ranges: entry['text_ranges']&.map do |range|
+            Resources::TextRange.new(start: Utils::NumberParser.optional_count(range['start']),
+                                     end: Utils::NumberParser.optional_count(range['end']))
+          end
         )
       end
 
       def optional_string(value)
         value if value.is_a?(String)
+      end
+
+      def optional_float(value)
+        value.to_f if value.is_a?(Numeric)
       end
 
       def path

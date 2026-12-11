@@ -166,6 +166,37 @@ describe 'DeepL::Client#translate_text' do
     end
   end
 
+  describe 'show_translation_memory_matches' do
+    let(:base) { { text: ['a'], source_lang: 'EN', target_lang: 'DE' } }
+
+    it 'sends true and false as booleans' do
+      [true, false].each do |value|
+        expect_body(base.merge(translation_memory_id: 'tm-1',
+                               show_translation_memory_matches: value))
+        api_client.translate_text('a', 'EN', 'DE', translation_memory: 'tm-1',
+                                                   show_translation_memory_matches: value)
+      end
+    end
+
+    it 'sends nothing when the option is not set' do
+      expect_body(base.merge(translation_memory_id: 'tm-1'))
+      api_client.translate_text('a', 'EN', 'DE', translation_memory: 'tm-1')
+    end
+
+    it 'is sent with customizations and with a style profile without a conflict' do
+      expect_body(base.merge(customizations: { translation_memories: [{ id: 'tm-1' }] },
+                             show_translation_memory_matches: true))
+      customizations = DeepL::TranslationCustomizations.new(
+        translation_memories: [DeepL::TranslationMemoryCustomization.new('tm-1')]
+      )
+      api_client.translate_text('a', 'EN', 'DE', customizations: customizations,
+                                                 show_translation_memory_matches: true)
+      expect_body(base.merge(style_profile_id: 'sp-1', show_translation_memory_matches: true))
+      api_client.translate_text('a', 'EN', 'DE', style_profile: 'sp-1',
+                                                 show_translation_memory_matches: true)
+    end
+  end
+
   describe 'glossary' do
     let(:base) { { text: ['a'], source_lang: 'EN', target_lang: 'DE' } }
 
@@ -251,6 +282,29 @@ describe 'DeepL::Client#translate_text' do
       expect(customizations_values(results[1])).to eq([nil, nil, nil])
       entry = results[2].customizations.skipped_translation_memories.first
       expect([entry.translation_memory_id, entry.reason]).to eq([nil, nil])
+    end
+
+    def match_values(match)
+      [match.translation_memory_id, match.segment_id, match.match_score,
+       match.text_ranges&.map { [_1.start, _1.end] }]
+    end
+
+    def full_match
+      { translation_memory_id: 'tm-1', segment_id: 'seg-1', match_score: 87.5,
+        text_ranges: [{ start: 0, end: 5 }, { start: 7, end: 12 }], unknown: 1 }
+    end
+
+    it 'parses translation_memory_matches' do
+      without_ranges = { translation_memory_id: 'tm-2', segment_id: 'seg-2', match_score: 100 }
+      stub_translations({ translation_memory_matches: [full_match] },
+                        { translation_memory_matches: [without_ranges] },
+                        { translation_memory_matches: [] }, { glossary_ids: [] })
+
+      matches = api_client.translate_text(%w[a b c d], 'EN', 'DE')
+                          .map { _1.customizations.translation_memory_matches }
+      expect(match_values(matches[0].first)).to eq(['tm-1', 'seg-1', 87.5, [[0, 5], [7, 12]]])
+      expect(match_values(matches[1].first)).to eq(['tm-2', 'seg-2', 100.0, nil])
+      expect(matches[2..]).to eq([[], nil])
     end
   end
 

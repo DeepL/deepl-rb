@@ -312,8 +312,31 @@ anything is sent.
 Each result's `customizations` is a `DeepL::Resources::TextResultCustomizations`, or `nil` when
 the response has none, with `glossary_ids` (the glossaries applied to this text; empty when every
 glossary was skipped), `skipped_translation_memories` (`DeepL::Resources::SkippedTranslationMemory`
-objects with `translation_memory_id` and `reason`) and `translation_memory_search_capped`. Any
-field the response does not contain is `nil`.
+objects with `translation_memory_id` and `reason`), `translation_memory_search_capped` and
+`translation_memory_matches` (see below). Any field the response does not contain is `nil`.
+
+With `show_translation_memory_matches: true`, each result's `customizations.translation_memory_matches`
+lists the translation memory segments used for that text (empty when none reached the
+translation): `DeepL::Resources::TranslationMemoryMatch` objects with `translation_memory_id`,
+`segment_id`, `match_score` (a Float up to 100) and `text_ranges`, the
+`DeepL::Resources::TextRange` objects (`start`, `end`) of the translated text that come from the
+segment, as character indexes: `text[range.start...range.end]`. `text_ranges` is `nil` with
+`tag_handling`. The request needs a translation memory (in `customizations`, through
+`style_profile` or the deprecated `translation_memory`), otherwise the API rejects it; the option
+can be combined with `customizations`.
+
+```rb
+memory = DeepL::TranslationMemoryCustomization.new('YOUR_TM_ID')
+translation = client.translate_text(
+  'Hello, world!', 'EN', 'DE',
+  customizations: DeepL::TranslationCustomizations.new(translation_memories: [memory]),
+  show_translation_memory_matches: true
+)
+translation.customizations.translation_memory_matches.each do |match|
+  puts match.segment_id, match.match_score
+  match.text_ranges&.each { |range| puts translation.text[range.start...range.end] }
+end
+```
 
 The text translation options `glossary`, `glossary_ids`, `style_rule`, `translation_memory`,
 `translation_memory_threshold` and `custom_instructions` are deprecated in favour of
@@ -337,6 +360,7 @@ The following parameters will be automatically converted:
 | `style_profile`       | No conversion applied (can be a string ID or a StyleProfile object, see [Style profiles](#style-profiles)); an empty ID or an object without its ID raises `ArgumentError`
 | `translation_memory`  | Deprecated, use `customizations`. No conversion applied (can be a string ID or a TranslationMemory object); an empty ID or an object without its ID raises `ArgumentError`
 | `translation_memory_threshold` | Deprecated, use `customizations`. No conversion applied (integer 0-100, recommended minimum 75); requires `translation_memory`, otherwise `ArgumentError`
+| `show_translation_memory_matches` | `true`/`false` (also `'1'`/`'0'`), sent as a boolean; `true` returns the translation memory segments used in each result's `customizations.translation_memory_matches`
 | `context`             | No conversion applied
 | `custom_instructions` | Deprecated, use `customizations`. An array of strings; a string is sent as a one-element array
 | `tag_handling`        | No conversion applied (`DeepL::Constants::TagHandling`)

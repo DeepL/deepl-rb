@@ -6,6 +6,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
+- Added the `show_translation_memory_matches` option to `DeepL::Client#translate_text` and
+  `DeepL::Resources::TextResultCustomizations#translation_memory_matches`, a list of
+  `DeepL::Resources::TranslationMemoryMatch` (`translation_memory_id`, `segment_id`,
+  `match_score`, `text_ranges` of `DeepL::Resources::TextRange` with `start` and `end`) for the
+  translation memory segments used for each text.
 - Added the `customizations` option to `DeepL::Client#translate_text`, a
   `DeepL::TranslationCustomizations` with `glossary_ids`, `style_rule`, `custom_instructions`,
   `translation_memories` (`DeepL::TranslationMemoryCustomization` entries with an optional

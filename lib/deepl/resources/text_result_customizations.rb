@@ -17,12 +17,17 @@ module DeepL
       attr_reader :skipped_translation_memories
       # @return [Boolean, nil] Whether the translation memories were too large to search in full.
       attr_reader :translation_memory_search_capped
+      # @return [Array<DeepL::Resources::TranslationMemoryMatch>, nil] Translation memory segments
+      #   used for this text, sent when the request sets +:show_translation_memory_matches+; empty
+      #   when none reached the translation.
+      attr_reader :translation_memory_matches
 
       def initialize(glossary_ids: nil, skipped_translation_memories: nil,
-                     translation_memory_search_capped: nil)
+                     translation_memory_search_capped: nil, translation_memory_matches: nil)
         @glossary_ids = glossary_ids
         @skipped_translation_memories = skipped_translation_memories
         @translation_memory_search_capped = translation_memory_search_capped
+        @translation_memory_matches = translation_memory_matches
       end
     end
   end
