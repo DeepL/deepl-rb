@@ -1,7 +1,3 @@
-## Jira projects
-
-- AX
-
 ## 1. Risk assessment
 
 ### High risk
@@ -45,8 +41,10 @@ An MR is **Medium** risk when it does any of the following and nothing in the Hi
 
 - Changes other logic in `lib/**`, such as request parameters in `lib/deepl/requests/**` or
   response parsing in `lib/deepl/utils/**`.
-- Adds a tracked file outside `lib/**` and `spec/**` that `GEM_FILES_EXCLUDE` in `Rakefile` does
-  not exclude, because it ships in the gem.
+- Adds a tracked file outside `lib/**` and `spec/**` that ships in the gem: any path except
+  `.bumpversion.toml`, `.github/**`, `.circleci/**`, `catalog-info.yaml`, `.auto-approve.yaml`,
+  `.gitar/**`, `.releaserc.mjs`, `renovate.json5`, `.gitlab-ci.yml` and `license_checker.sh`,
+  which `GEM_FILES_EXCLUDE` in `Rakefile` leaves out.
 - Adds or changes a development dependency in `Gemfile`.
 - Removes, skips or weakens a check: a job in `.gitlab-ci.yml` or `.circleci/config.yml`, a cop
   in `.rubocop.yml`, `license_checker.sh`, or a test in `spec/**`.
