@@ -37,12 +37,15 @@ module-level API, the stricter argument checks and the other breaking changes.
 ### Creating a client
 
 Create a `DeepL::Client` with your authentication key. Each client owns its configuration and
-HTTP connection, so several clients with different keys or options can be used side by side.
+HTTP connections, so several clients with different keys or options can be used side by side.
 The client reads no environment variables:
 
 ```rb
 client = DeepL::Client.new(ENV.fetch('DEEPL_AUTH_KEY'))
 ```
+
+A client is thread-safe: one client can serve concurrent requests from several threads, for
+example in Sidekiq or SolidQueue workers. Each thread uses its own connection.
 
 `DeepL::Client.new` accepts these keyword arguments:
 

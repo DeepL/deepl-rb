@@ -179,6 +179,43 @@ describe DeepL::Client do
     end
   end
 
+  describe 'concurrent requests' do
+    # Net::HTTP is not thread-safe: the connection raises if two threads use it at the same time.
+    def exclusive_use(http)
+      lock = Mutex.new
+      original = http.method(:request)
+      http.define_singleton_method(:request) do |*args, &block|
+        raise 'Net::HTTP used by two threads at once' unless lock.try_lock
+
+        original.call(*args, &block)
+      ensure
+        lock.unlock if lock.owned?
+      end
+      http
+    end
+
+    it 'completes concurrent requests from several threads on one client' do # rubocop:disable RSpec/ExampleLength
+      allow(Net::HTTP).to(receive(:new).and_wrap_original do |new, *args|
+        exclusive_use(new.call(*args))
+      end)
+      stub_request(:post, 'https://api.deepl.com/v2/translate')
+        .to_return(lambda { |_|
+          sleep(0.01)
+          { status: 200, body: { translations: [{ text: 'Bonjour' }] }.to_json }
+        })
+      client = described_class.new('abc', max_retries: 0)
+
+      results = Array.new(20) do |i|
+        Thread.new do
+          Thread.current.report_on_exception = false
+          client.translate_text("Hello #{i}", nil, 'FR').text
+        end
+      end.map(&:value)
+
+      expect(results).to eq(['Bonjour'] * 20)
+    end
+  end
+
   describe 'proxy' do
     def http_client(**options)
       described_class.new('abc', **options).send(:api).http_client

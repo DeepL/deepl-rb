@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Fixed
+- Fixed concurrent requests from several threads on one `DeepL::Client` or
+  `DeepL::AdminClient`, which failed with `FrozenError` or `IOError` because the threads shared
+  one connection. Each thread now uses its own connection.
 
 ## [4.1.0] - 2026-12-11
 ### Added
