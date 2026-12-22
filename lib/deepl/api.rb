@@ -17,17 +17,15 @@ module DeepL
       http_client # Builds the first connection, so that invalid options raise here.
     end
 
-    # The connection of the calling thread. Net::HTTP is not thread-safe, so each
-    # thread gets its own; the connections of finished threads are closed and dropped.
+    # The connection of the calling thread. Net::HTTP is not thread-safe, so each thread gets its
+    # own; those of finished threads are dropped. No socket stays open between requests: each
+    # request closes its connection (Net::HTTP#start with a block).
     #
     # @return [Net::HTTP]
     def http_client
-      thread = Thread.current
       @http_clients_lock.synchronize do
-        @http_clients[thread] ||= begin
-          drop_finished_threads
-          build_http_client
-        end
+        @http_clients.select! { |thread, _| thread.alive? }
+        @http_clients[Thread.current] ||= build_http_client
       end
     end
 
@@ -38,19 +36,6 @@ module DeepL
         Utils::HTTPClientBuilder.build(configuration.host, http_client_options)
       else
         default_http_client(configuration.host)
-      end
-    end
-
-    def drop_finished_threads
-      @http_clients.delete_if do |thread, client|
-        next false if thread.alive?
-
-        begin
-          client.finish if client.started?
-        rescue IOError, SystemCallError, OpenSSL::SSL::SSLError
-          nil
-        end
-        true
       end
     end
 
