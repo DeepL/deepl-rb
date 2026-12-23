@@ -421,14 +421,17 @@ module DeepL
               "`#{name}` must not be empty#{'; pass nil to leave it unset' if optional}"
       end
 
-      # @raise [ArgumentError] If the +translation_memory_threshold+ option is set without the
-      #   +translation_memory+ option or is not from 0 to 100.
-      def validate_translation_memory_threshold!
+      # @param [Boolean] memory_given Whether a translation memory option is set.
+      # @param [String] memory_options The translation memory options named in the error.
+      # @raise [ArgumentError] If the +translation_memory_threshold+ option is set without a
+      #   translation memory (+memory_given+ false) or is not from 0 to 100.
+      def validate_translation_memory_threshold!(memory_given: option?(:translation_memory),
+                                                 memory_options: '`translation_memory`')
         threshold = option(:translation_memory_threshold)
         return if threshold.nil?
 
-        unless option?(:translation_memory)
-          raise ArgumentError, '`translation_memory_threshold` requires `translation_memory`'
+        unless memory_given
+          raise ArgumentError, "`translation_memory_threshold` requires #{memory_options}"
         end
         return if threshold.between?(0, 100)
 

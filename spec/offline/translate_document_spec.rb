@@ -193,6 +193,42 @@ describe 'document translation' do
       end.to raise_error(ArgumentError, /requires `translation_memory`/)
     end
 
+    it 'sends translation_memory_ids and custom_instructions' do
+      memory = DeepL::Resources::TranslationMemory.new({ 'translation_memory_id' => 'tm-obj' },
+                                                       nil, nil)
+      instructions = ['Use a friendly, diplomatic tone', 'Say "Grüße", then stop, please']
+
+      form = sent_form(translation_memory_ids: ['tm-1', memory], custom_instructions: instructions)
+
+      expect(form.count { |name, _| name == 'translation_memory_ids' }).to eq(1)
+      expect(form.count { |name, _| name == 'custom_instructions' }).to eq(1)
+      expect(form.assoc('translation_memory_ids').last).to eq('tm-1,tm-obj')
+      expect(JSON.parse(form.assoc('custom_instructions').last)).to eq(instructions)
+    end
+
+    it 'sends the threshold with only translation_memory_ids' do
+      form = sent_form(translation_memory_ids: ['tm-1'], translation_memory_threshold: 90)
+
+      expect(form_fields(form)).to include('translation_memory_ids' => 'tm-1',
+                                           'translation_memory_threshold' => '90')
+    end
+
+    it 'does not send empty translation_memory_ids and custom_instructions' do
+      expect(form_fields(sent_form(translation_memory_ids: [], custom_instructions: [])))
+        .to eq('source_lang' => 'EN', 'target_lang' => 'DE', 'filename' => 'example_document.txt')
+    end
+
+    it 'raises ArgumentError for a threshold with empty translation_memory_ids' do
+      input, = create_text_document(temp_dir)
+
+      expect do
+        api_client.translate_document_upload(input, 'EN', 'DE', translation_memory_ids: [],
+                                                                translation_memory_threshold: 80)
+      end.to raise_error(ArgumentError,
+                         '`translation_memory_threshold` requires `translation_memory` or ' \
+                         '`translation_memory_ids`')
+    end
+
     it 'raises ArgumentError for an empty resource ID or a resource without its ID' do
       input, = create_text_document(temp_dir)
       resources = DeepL::Resources
@@ -348,6 +384,21 @@ describe 'document translation' do
       api_client.translate_document(input, output, 'EN', 'DE', enable_watermark: true)
 
       expect(form_fields(forms.first)).to include('enable_watermark' => 'true')
+    end
+
+    it 'passes translation_memory_ids and custom_instructions on to the upload' do
+      input, output = create_text_document(temp_dir)
+      stub_upload.to_return(upload_reply)
+      stub_status(status_reply('done'))
+      stub_request(:post, url('/v2/document/doc-1/result')).to_return(status: 200, body: 'x')
+      forms = capture_forms
+
+      api_client.translate_document(input, output, 'EN', 'DE',
+                                    translation_memory_ids: %w[tm-1 tm-2],
+                                    custom_instructions: ['Be brief'])
+
+      expect(forms.first.assoc('translation_memory_ids').last).to eq('tm-1,tm-2')
+      expect(JSON.parse(forms.first.assoc('custom_instructions').last)).to eq(['Be brief'])
     end
 
     it 'raises DocumentTranslationError for a failed upload without other libraries loaded' do

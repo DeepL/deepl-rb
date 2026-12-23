@@ -5,6 +5,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Added
+- Added the `translation_memory_ids` and `custom_instructions` options to
+  `DeepL::Client#translate_document_upload` and `#translate_document`.
+  `translation_memory_ids` takes up to 5 translation memories (IDs or
+  `DeepL::Resources::TranslationMemory` objects) and `custom_instructions` up to 10 instructions;
+  an empty list is not sent. `translation_memory_threshold` now also works with a non-empty
+  `translation_memory_ids` for documents.
+
 ### Fixed
 - Fixed concurrent requests from several threads on one `DeepL::Client` or
   `DeepL::AdminClient`, which failed with `FrozenError` or `IOError` because the threads shared

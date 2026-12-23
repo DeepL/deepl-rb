@@ -965,7 +965,8 @@ Pass the `style_profile` option, a style profile ID string or a `StyleProfile` o
 profile's glossaries, style rule lists and translation memories. A component that does not
 fit the language pair is left out. The option cannot be combined with `glossary`,
 `glossary_ids`, `style_rule`, `translation_memory`,
-`translation_memory_threshold` or `custom_instructions`; the API rejects such requests.
+`translation_memory_threshold` or `custom_instructions`, and for documents also not with
+`translation_memory_ids`; the API rejects such requests.
 
 ```rb
 translation = client.translate_text('The artist is here.', nil, 'DE', style_profile: profile)
@@ -1256,16 +1257,24 @@ translation = client.translate_text(
 )
 ```
 
-The `translation_memory` and `translation_memory_threshold` options can be
-passed to document translation via `translate_document_upload` (or
+The `translation_memory`, `translation_memory_ids` and `translation_memory_threshold` options
+can be passed to document translation via `translate_document_upload` (or
 `translate_document`). The `translation_memory` option accepts either a
-translation memory ID string or a `TranslationMemory` object. `translation_memory_threshold`
-(0-100) requires `translation_memory`; without it, or with a value outside 0 to 100, it raises
-`ArgumentError` before anything is sent:
+translation memory ID string or a `TranslationMemory` object. `translation_memory_ids` accepts
+up to 5 of them, as an array of ID strings or `TranslationMemory` objects; each segment is
+compared against all of them and the best match is applied, wherever it is stored, so the order
+sets no priority. The API leaves out translation memories it cannot use, without an error.
+`translation_memory_ids` cannot be combined with `translation_memory`, and an empty array is not
+sent. `translation_memory_threshold` (0-100) applies to every translation memory and requires
+`translation_memory` or a non-empty `translation_memory_ids`; without them, or with a value
+outside 0 to 100, it raises `ArgumentError` before anything is sent:
 
 ```rb
 handle = client.translate_document_upload('my_document.docx', 'EN', 'DE',
                                           translation_memory: 'YOUR_TM_ID',
+                                          translation_memory_threshold: 80)
+handle = client.translate_document_upload('my_document.docx', 'EN', 'DE',
+                                          translation_memory_ids: ['YOUR_TM_ID', 'OTHER_TM_ID'],
                                           translation_memory_threshold: 80)
 ```
 
@@ -1507,9 +1516,20 @@ Document translation options include:
 - `enable_watermark`: `true` adds a "Translated by DeepL" watermark to the translated
   document. The API supports it only for `docx` and `pdf` output and ignores it for other
   formats. When not set, the parameter is not sent.
-- `style_rule`, `style_profile`, `translation_memory`, `translation_memory_threshold`:
-  same as in text translation; see the style rules, style profiles and translation memory
-  sections above.
+- `style_rule`, `style_profile`, `translation_memory`: same as in text translation; see the
+  style rules, style profiles and translation memory sections above.
+- `translation_memory_ids`: up to 5 translation memories (ID strings or `TranslationMemory`
+  objects), sent as one comma-separated field. Not together with `translation_memory`. See the
+  translation memory section above.
+- `translation_memory_threshold`: integer 0-100, applied to every translation memory; requires
+  `translation_memory` or a non-empty `translation_memory_ids`, otherwise `ArgumentError`.
+- `custom_instructions`: up to 10 instructions (strings) of at most 300 characters each, for
+  example `['Use a friendly, diplomatic tone']`; a single string is sent as one instruction.
+  Sent as one field holding a JSON array. Not together with `style_profile`.
+
+The SDK does not check the limits of `translation_memory_ids` and `custom_instructions` or the
+combinations above; the API rejects them with `DeepL::Exceptions::BadRequest`. An empty array is
+not sent.
 
 ```rb
 client.translate_document('/path/to/document.docx', '/path/to/translated.pdf', 'EN', 'DE',

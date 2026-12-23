@@ -193,17 +193,32 @@ module DeepL
     #   * +:glossary_ids+ - Up to 5 glossaries (IDs or objects). Requires +source_lang+ and
     #     cannot be combined with +:glossary+.
     #   * +:style_rule+, +:style_profile+, +:translation_memory+ - An ID or the resource object.
-    #     +nil+ leaves it unset.
-    #   * +:translation_memory_threshold+ - Integer 0-100. Requires +:translation_memory+.
+    #     +nil+ leaves it unset. +:style_profile+ cannot be combined with +:glossary+,
+    #     +:glossary_ids+, +:style_rule+, +:translation_memory+, +:translation_memory_ids+,
+    #     +:translation_memory_threshold+ or +:custom_instructions+; the API rejects such requests.
+    #   * +:translation_memory_ids+ - Up to 5 translation memories (IDs or
+    #     `DeepL::Resources::TranslationMemory` objects), sent as one comma-separated field. Each
+    #     segment is compared against all of them and the best match is applied; the order sets no
+    #     priority. The API leaves out translation memories it cannot use, without an error.
+    #     Cannot be combined with +:translation_memory+. An empty list is not sent.
+    #   * +:translation_memory_threshold+ - Integer 0-100, applied to every translation memory.
+    #     Requires +:translation_memory+ or a non-empty +:translation_memory_ids+.
+    #   * +:custom_instructions+ - Up to 10 instructions (strings) of at most 300 characters each,
+    #     sent as one field holding a JSON array; a string is sent as one instruction. An empty
+    #     list is not sent.
     #   * +:extra_body_parameters+ - A hash added to the form last; replaces fields of the same
     #     name. A +nil+ value removes the field, the library's own field of that name included.
     # @return [DeepL::Resources::DocumentHandle] Handle of the uploaded document.
     # @raise [ArgumentError] If +input_path+ does not exist, +target_lang+ or a given +source_lang+
     #   is empty, an option is unknown, +:glossary+ or +:glossary_ids+ is set without +source_lang+,
     #   the glossary options are combined or more than 5 are given, +:glossary+, +:style_rule+,
-    #   +:style_profile+, +:translation_memory+ or an entry of +:glossary_ids+ is an empty ID or a
-    #   resource object without its ID, or +:translation_memory_threshold+ is set without
-    #   +:translation_memory+ or is not from 0 to 100; nothing is uploaded.
+    #   +:style_profile+, +:translation_memory+ or an entry of +:glossary_ids+ or
+    #   +:translation_memory_ids+ is an empty ID or a resource object without its ID, or
+    #   +:translation_memory_threshold+ is set without +:translation_memory+ or
+    #   +:translation_memory_ids+ or is not from 0 to 100; nothing is uploaded. The limits on
+    #   +:translation_memory_ids+ and +:custom_instructions+ and the combinations the API rejects
+    #   are not checked: the API rejects them with HTTP 400, raised as
+    #   `DeepL::Exceptions::BadRequest`.
     # @raise [SystemCallError] If +input_path+ cannot be read, e.g. +Errno::EISDIR+ for a directory
     #   or +Errno::EACCES+; nothing is uploaded.
     def translate_document_upload(input_path, source_lang, target_lang, **options)

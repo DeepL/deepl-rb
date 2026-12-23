@@ -11,7 +11,8 @@ module DeepL
 
         SUPPORTED_OPTIONS = %w[formality output_format enable_watermark].freeze
         accepts_options(*SUPPORTED_OPTIONS, :glossary, :glossary_ids, :style_rule, :style_profile,
-                        :translation_memory, :translation_memory_threshold)
+                        :translation_memory, :translation_memory_ids,
+                        :translation_memory_threshold, :custom_instructions)
 
         def initialize(api, input_file_path, source_lang, target_lang, filename = nil, # rubocop:disable Metrics/ParameterLists
                        options = {}, additional_headers = {})
@@ -21,7 +22,7 @@ module DeepL
           @target_lang = target_lang
           @filename = filename
           validate_languages!(source_lang, target_lang)
-          validate_translation_memory_threshold!
+          validate_document_translation_memory_threshold!
           validate_glossary_source_lang!
         end
 
@@ -54,6 +55,14 @@ module DeepL
           raise ArgumentError, 'The `glossary` option requires `source_lang` to be set'
         end
 
+        # Documents also accept the threshold with a non-empty `translation_memory_ids` list.
+        def validate_document_translation_memory_threshold!
+          validate_translation_memory_threshold!(
+            memory_given: option?(:translation_memory) || !translation_memory_ids.empty?,
+            memory_options: '`translation_memory` or `translation_memory_ids`'
+          )
+        end
+
         # A repeated creation request could create a second resource.
         def retry_only_unprocessed?
           true
@@ -76,7 +85,9 @@ module DeepL
           add_style_rule_to_form(form_data)
           add_style_profile_to_form(form_data)
           add_translation_memory_to_form(form_data)
+          add_translation_memory_ids_to_form(form_data)
           add_translation_memory_threshold_to_form(form_data)
+          add_custom_instructions_to_form(form_data)
         end
 
         # Validates and serializes the `glossary_ids` option (see
@@ -124,6 +135,32 @@ module DeepL
           tm_id = take_resource_option(:translation_memory, [DeepL::Resources::TranslationMemory],
                                        :translation_memory_id)
           form_data.push(['translation_memory_id', tm_id]) unless tm_id.nil?
+        end
+
+        # The IDs of the `translation_memory_ids` option (IDs or `DeepL::Resources::TranslationMemory`
+        # objects); empty if the option is unset, nil or an empty list.
+        def translation_memory_ids
+          Array(option(:translation_memory_ids)).map do |memory|
+            resource_id!('An entry of `translation_memory_ids`', memory,
+                         [DeepL::Resources::TranslationMemory], :translation_memory_id)
+          end
+        end
+
+        # Appends the `translation_memory_ids` option as one comma-separated field; an empty list
+        # is not sent.
+        def add_translation_memory_ids_to_form(form_data)
+          ids = translation_memory_ids
+          delete_option(:translation_memory_ids)
+          form_data.push(['translation_memory_ids', ids.join(',')]) unless ids.empty?
+        end
+
+        # Appends the `custom_instructions` option as one field holding a JSON array of strings;
+        # instructions may contain commas, so they are never comma-joined. Empty is not sent.
+        def add_custom_instructions_to_form(form_data)
+          instructions = Array(delete_option(:custom_instructions))
+          return if instructions.empty?
+
+          form_data.push(['custom_instructions', JSON.generate(instructions)])
         end
 
         # Serializes the `translation_memory_threshold` option (integer 0-100) and appends it to
