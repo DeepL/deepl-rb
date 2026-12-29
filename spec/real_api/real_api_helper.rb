@@ -14,13 +14,14 @@ end
 require 'securerandom'
 require_relative '../spec_helper'
 require_relative '../fixtures'
+require_relative '../quota_retry'
 
 module RealApiHelper
   RUN_ID = "#{Time.now.utc.strftime('%Y%m%d%H%M')}-#{SecureRandom.alphanumeric(6).downcase}".freeze
 
   # Name of a resource created by this run, for example sdktest-ruby-202610151530-k3f9qz-glossary.
   def unique_name(label)
-    "sdktest-ruby-#{RUN_ID}-#{label}"
+    "#{QuotaRetry::NAME_PREFIX}#{RUN_ID}-#{label}"
   end
 
   # A new glossary can be briefly invisible: retry NotFound for a few seconds.

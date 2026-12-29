@@ -156,9 +156,11 @@ test_offline_manual:
     - if: $CI_PIPELINE_SOURCE != "schedule"
 
 # Every endpoint once against the real API; no retry, as a retry repeats every request.
+# The timeout leaves room for up to 3 minutes of waiting per quota-limited creation.
 .test_real_api_base:
   stage: test
   extends: .test
+  timeout: 30m
   image:
     name: ruby:3.3
     entrypoint: ['/builds/deepl/backend/oss-client-libs/deepl-ruby']

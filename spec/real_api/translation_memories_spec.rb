@@ -20,9 +20,12 @@ describe 'DeepL::Client translation memories' do
     name = unique_name('translation-memory')
     memory_id = nil
     begin
-      created = client.create_translation_memory_import('example.tmx',
-                                                        Fixtures::EXAMPLE_TMX.bytesize,
-                                                        display_name: name)
+      created = QuotaRetry.retry_while_quota_exceeded(
+        clean_up: -> { QuotaRetry.delete_stale_translation_memories(client) }
+      ) do
+        client.create_translation_memory_import('example.tmx', Fixtures::EXAMPLE_TMX.bytesize,
+                                                display_name: name)
+      end
       expect([created.job_id.class, created.upload_url.class]).to eq([String, String])
 
       client.upload_translation_memory_file(created, Fixtures::EXAMPLE_TMX)

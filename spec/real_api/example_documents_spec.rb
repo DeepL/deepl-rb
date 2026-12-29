@@ -16,8 +16,9 @@ describe 'DeepL::Client example documents' do
     File.write(path, "Liebe Mitglieder,\n\nwir freuen uns, euch zum Sommerfest einzuladen.\n")
     document_id = nil
     begin
-      job = client.import_example_document_from_filepath(path, display_name: name,
-                                                               timeout_s: 180)
+      job = QuotaRetry.retry_while_quota_exceeded(
+        clean_up: -> { QuotaRetry.delete_stale_example_documents(client) }
+      ) { client.import_example_document_from_filepath(path, display_name: name, timeout_s: 180) }
       document_id = job.example_document_id
       expect([job.operation, job.status, job.done?, document_id.class])
         .to eq(['import', 'completed', true, String])
