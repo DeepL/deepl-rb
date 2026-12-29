@@ -21,6 +21,6 @@ group :test do
   gem 'rubocop-rspec'
   gem 'simplecov'
   gem 'simplecov-cobertura'
-  gem 'webmock', '~> 3.34'
+  gem 'webmock', '~> 6.0'
   gem 'webrick'
 end
